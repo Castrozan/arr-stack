@@ -2,7 +2,7 @@
 
 My opinionated media stack, extracted from Castrozan/.dotfiles and packaged with Docker Compose. Nix, systemd, Tailscale, Cloudflare, and a particular GPU are not prerequisites.
 
-The default install runs Jellyfin for watching, Jellyseerr for requests, Sonarr and Radarr for television and films, Prowlarr for indexers, qBittorrent for downloads, and Bazarr for subtitles. A container applies the committed application settings. Another handles cleanup through authenticated lifecycle webhooks.
+The default install runs Jellyfin for watching, Jellyseerr for requests, Sonarr and Radarr for television and films (both served by one unarr container under their usual hostnames and ports), Prowlarr for indexers, qBittorrent for downloads, and Bazarr for subtitles. A container applies the committed application settings. Another handles cleanup through authenticated lifecycle webhooks.
 
 ## Start a new server
 
@@ -128,7 +128,7 @@ Add the input to your system flake and import its module:
 
 Declare the existing user and its Home Manager configuration in your host flake. The module imports Home Manager's NixOS integration. Supply runtime secret paths through your secret manager; secret contents never belong in Nix expressions. An optional `source` beside each secret's `file` accepts the encrypted source so secret changes restart the matching provisioner.
 
-The Nix deployment uses bind mounts under the user's `arr-stack/config` and `arr-stack/data` directories. It preserves the original Nix layout, including Jellyfin's `/media` mount, and does not run Docker's credential initializer or onboarding. Existing installations retain their databases, accounts, credentials, and library IDs. For a fresh Nix installation, complete Jellyfin and Jellyseerr's setup and supply the administrative API key before account reconciliation can succeed. Standalone Docker volumes require an explicit state migration before switching deployment modes.
+The Nix deployment uses bind mounts under the user's `arr-stack/config` and `arr-stack/data` directories. It preserves the original Nix layout, including Jellyfin's `/media` mount, except that Sonarr and Radarr state lives under `config/unarr/sonarr` and `config/unarr/radarr`, and does not run Docker's credential initializer or onboarding. Existing installations retain their databases, accounts, credentials, and library IDs. For a fresh Nix installation, complete Jellyfin and Jellyseerr's setup and supply the administrative API key before account reconciliation can succeed. Standalone Docker volumes require an explicit state migration before switching deployment modes.
 
 `services.arrStack` exposes the host directory, bind address, UID/GID, account allowlists, browser URLs, optional NVIDIA access, SMTP settings, and removable-drive units. See `nix/nixos/options.nix` for the interface. HTTPS origins, tunnel routing, encrypted secrets, and host storage remain host configuration.
 

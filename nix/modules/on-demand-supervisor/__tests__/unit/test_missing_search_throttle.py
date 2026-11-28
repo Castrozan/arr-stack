@@ -70,7 +70,7 @@ def test_on_demand_idle_tick_sweeps_before_the_idle_stop_decision(monkeypatch):
         supervisor_core, "actionable_requests", lambda *args, **kwargs: ([], [])
     )
     monkeypatch.setattr(
-        supervisor_core, "running_on_demand_services", lambda base, services: {"radarr"}
+        supervisor_core, "running_on_demand_services", lambda base, services: {"unarr"}
     )
     monkeypatch.setattr(
         supervisor_core, "read_arr_api_key_from_config_xml", lambda path: "key"
@@ -87,7 +87,7 @@ def test_on_demand_idle_tick_sweeps_before_the_idle_stop_decision(monkeypatch):
     )
     configuration = {
         "base_command": ["compose"],
-        "on_demand_services": ["radarr", "sonarr"],
+        "on_demand_services": ["unarr"],
         "state_file_path": "/state",
         "jellyseerr_url": "http://jellyseerr",
         "jellyseerr_api_key": "key",

@@ -78,7 +78,7 @@ in
     downloadChainProviderUnits = lib.mkOption {
       type = lib.types.listOf lib.types.str;
       default = [ ];
-      description = "Units that bring the download chain up and finish once it is healthy, ordered before the reconcile so it never races the radarr, sonarr, prowlarr, qBittorrent and bazarr container start at boot or when a rebuild reapplies the stack.";
+      description = "Units that bring the download chain up and finish once it is healthy, ordered before the reconcile so it never races the unarr, prowlarr, qBittorrent and bazarr container start at boot or when a rebuild reapplies the stack.";
     };
   };
 

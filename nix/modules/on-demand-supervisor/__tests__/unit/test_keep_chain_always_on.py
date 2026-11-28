@@ -8,7 +8,7 @@ sys.path.insert(0, str(SUPERVISOR_PACKAGE_DIRECTORY_PATH))
 
 import supervisor_core
 
-ON_DEMAND_SERVICES = ["radarr", "sonarr", "prowlarr", "qbittorrent", "bazarr"]
+ON_DEMAND_SERVICES = ["unarr", "prowlarr", "qbittorrent", "bazarr"]
 
 
 def configuration_with_always_on(keep_chain_always_on):

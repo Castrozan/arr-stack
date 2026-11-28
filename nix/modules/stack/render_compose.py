@@ -21,7 +21,7 @@ def render_compose(document, settings):
         service.pop("profiles", None)
         service["restart"] = (
             "no"
-            if name in ("qbittorrent", "sonarr", "radarr", "prowlarr", "bazarr")
+            if name in ("qbittorrent", "unarr", "prowlarr", "bazarr")
             else "unless-stopped"
         )
         service.get("depends_on", {}).pop("initialize", None)
@@ -65,6 +65,10 @@ def render_compose(document, settings):
         ):
             port = "8096" if name == "jellyfin" else "5055"
             service["ports"].append(f"127.0.0.1:{port}:{port}")
+    services["unarr"]["build"]["context"] = "${UNARR_BUILD_CONTEXT}"
+    services["unarr"]["image"] = "local/unarr:${UNARR_IMAGE_VERSION}"
+    services["unarr"]["pull_policy"] = "build"
+    services["unarr"]["networks"]["arrnet"]["aliases"] += ["arr-sonarr", "arr-radarr"]
     services["jellyseerr"]["build"]["context"] = "${JELLYSEERR_EMAIL_BUILD_CONTEXT}"
     services["jellyseerr"]["image"] = (
         "local/jellyseerr-email:${JELLYSEERR_EMAIL_IMAGE_VERSION}"

@@ -56,10 +56,10 @@ def keep_chain_up_for_actionable_requests(
     radarr_url,
     recent_pending_request_ids,
     failed_request_ids,
-    radarr_running,
+    unarr_running,
     dry_run,
 ):
-    if not radarr_running:
+    if not unarr_running:
         log(
             f"actionable requests (pending={len(recent_pending_request_ids)} "
             f"failed={len(failed_request_ids)}); starting chain"
@@ -152,7 +152,7 @@ def run_supervisor_tick(configuration, now_epoch, dry_run):
     chain_should_be_up = jellyseerr_client.has_actionable_request_ids(
         recent_pending_request_ids, failed_request_ids
     )
-    radarr_running = "radarr" in running_on_demand_services(
+    unarr_running = "unarr" in running_on_demand_services(
         base_command, on_demand_services
     )
 
@@ -167,12 +167,12 @@ def run_supervisor_tick(configuration, now_epoch, dry_run):
             radarr_url,
             recent_pending_request_ids,
             failed_request_ids,
-            radarr_running,
+            unarr_running,
             dry_run,
         )
         return
 
-    if not radarr_running:
+    if not unarr_running:
         log("no actionable requests and chain is down; nothing to do")
         return
 
