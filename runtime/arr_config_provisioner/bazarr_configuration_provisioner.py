@@ -26,7 +26,8 @@ def reconcile_profile(profiles, definition):
 
 
 def settings_changes(client, definition, profiles, identifier, profile_changed):
-    settings = client.request("system/settings")["general"]
+    document = client.request("system/settings")
+    settings = document["general"]
     languages = client.request("system/languages")
     enabled_languages = {
         language["code2"] for language in languages if language["enabled"]
@@ -44,6 +45,11 @@ def settings_changes(client, definition, profiles, identifier, profile_changed):
     )
     if set(providers) != set(settings.get("enabled_providers", [])):
         changes["settings-general-enabled_providers"] = providers
+    for provider, values in definition.get("providerSettings", {}).items():
+        current = document.get(provider, {})
+        for name, value in values.items():
+            if current.get(name) != value:
+                changes[f"settings-{provider}-{name}"] = value
     for prefix in ("movie", "serie"):
         if not settings.get(f"{prefix}_default_enabled"):
             changes[f"settings-general-{prefix}_default_enabled"] = True

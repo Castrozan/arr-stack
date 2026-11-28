@@ -74,6 +74,7 @@ def verify_configuration():
     assert str(settings["movie_default_profile"]) == str(profile["profileId"])
     assert str(settings["serie_default_profile"]) == str(profile["profileId"])
     assert "embeddedsubtitles" in settings["enabled_providers"]
+    assert "subf2m" in settings["enabled_providers"]
     assert "podnapisi" not in settings["enabled_providers"]
     values = json.loads(Path("/state/credentials.json").read_text())
     opener = build_authenticated_opener(
