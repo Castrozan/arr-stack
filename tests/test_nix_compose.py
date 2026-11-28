@@ -145,6 +145,3 @@ def test_on_demand_front_ends_start_without_serial_health_waits():
     )
     for name in ("suwayomi", "flaresolverr"):
         assert services[name]["healthcheck"]["start_interval"] == "1s"
-    assert "-XX:+AutoCreateSharedArchive" in (
-        services["suwayomi"]["environment"]["JAVA_TOOL_OPTIONS"]
-    )

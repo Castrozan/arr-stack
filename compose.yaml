@@ -241,7 +241,7 @@ services:
       KCEF_ENABLED: "true"
       FLARESOLVERR_ENABLED: "true"
       FLARESOLVERR_URL: http://flaresolverr:8191
-      JAVA_TOOL_OPTIONS: -Xms64m -Xmx384m -XX:MaxMetaspaceSize=256m -XX:+UseSerialGC -XX:+AutoCreateSharedArchive -XX:SharedArchiveFile=/home/suwayomi/.local/share/Tachidesk/suwayomi.jsa
+      JAVA_TOOL_OPTIONS: -Xms64m -Xmx384m -XX:MaxMetaspaceSize=256m -XX:+UseSerialGC
       MALLOC_ARENA_MAX: "2"
       UMASK: "002"
       DOWNLOADS_PATH: /data/manga
