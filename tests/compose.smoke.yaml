@@ -7,9 +7,7 @@ services:
       - ${ARR_SMOKE_DEFAULTS_DIRECTORY:?Smoke defaults are required}:/app/defaults:ro
   qbittorrent:
     ports: !reset []
-  sonarr:
-    ports: !reset []
-  radarr:
+  unarr:
     ports: !reset []
   prowlarr:
     ports: !reset []

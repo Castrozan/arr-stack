@@ -15,6 +15,7 @@ let
     ${yamlPython}/bin/python3 ${./render_compose.py} ${source}/compose.yaml ${renderingSettings} > "$out"
   '';
   jellyseerrBuildContext = lib.cleanSource (source + /images/jellyseerr);
+  unarrBuildContext = lib.cleanSource (source + /images/unarr);
   environment = {
     PUID = toString settings.userId;
     PGID = toString settings.groupId;
@@ -26,6 +27,8 @@ let
     READMEABOOK_PUBLIC_URL = settings.readmeabookPublicUrl;
     JELLYSEERR_EMAIL_BUILD_CONTEXT = toString jellyseerrBuildContext;
     JELLYSEERR_EMAIL_IMAGE_VERSION = builtins.hashString "sha256" (toString jellyseerrBuildContext);
+    UNARR_BUILD_CONTEXT = toString unarrBuildContext;
+    UNARR_IMAGE_VERSION = builtins.hashString "sha256" (toString unarrBuildContext);
   };
 in
 {

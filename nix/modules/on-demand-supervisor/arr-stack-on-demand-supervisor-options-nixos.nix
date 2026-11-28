@@ -1,7 +1,7 @@
 { lib, ... }:
 {
   options.custom.arrStackOnDemandSupervisor = {
-    enable = lib.mkEnableOption "a root systemd timer that brings the arr-stack download chain (radarr/sonarr/prowlarr/qbittorrent/bazarr) up on demand when a Jellyseerr request needs fulfilling, keeps it up while a download queue is active, and stops it after an idle grace, so the download chain runs only while there is work instead of 24/7, without touching the always-on jellyfin/jellyseerr front ends";
+    enable = lib.mkEnableOption "a root systemd timer that brings the arr-stack download chain (unarr/prowlarr/qbittorrent/bazarr) up on demand when a Jellyseerr request needs fulfilling, keeps it up while a download queue is active, and stops it after an idle grace, so the download chain runs only while there is work instead of 24/7, without touching the always-on jellyfin/jellyseerr front ends";
 
     stackHomeDirectory = lib.mkOption {
       type = lib.types.str;
@@ -17,8 +17,7 @@
     onDemandServices = lib.mkOption {
       type = lib.types.listOf lib.types.str;
       default = [
-        "radarr"
-        "sonarr"
+        "unarr"
         "prowlarr"
         "qbittorrent"
         "bazarr"

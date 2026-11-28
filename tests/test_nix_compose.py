@@ -43,7 +43,7 @@ def test_nix_deployment_uses_existing_configuration_without_bootstrapping_creden
 
 def test_nix_supervisor_owns_the_download_chain_lifecycle():
     services = render()["services"]
-    for name in ("sonarr", "radarr", "prowlarr", "bazarr", "qbittorrent"):
+    for name in ("unarr", "prowlarr", "bazarr", "qbittorrent"):
         assert services[name]["restart"] == "no"
     assert services["jellyfin"]["restart"] == "unless-stopped"
     assert len(services["qbittorrent"]["ports"]) == 1
@@ -84,4 +84,26 @@ def test_provisioning_waits_for_every_application_api():
     services = yaml.safe_load((ROOT / "compose.yaml").read_text())["services"]
     dependencies = services["configure"]["depends_on"]
     for application in APPLICATION_URLS:
-        assert dependencies[application]["condition"] == "service_healthy"
+        service = "unarr" if application in ("sonarr", "radarr") else application
+        assert dependencies[service]["condition"] == "service_healthy"
+
+
+def test_unarr_serves_both_servarr_names_from_one_local_build():
+    service = render()["services"]["unarr"]
+    assert service["build"]["context"] == "${UNARR_BUILD_CONTEXT}"
+    assert service["image"] == "local/unarr:${UNARR_IMAGE_VERSION}"
+    assert service["pull_policy"] == "build"
+    assert service["networks"]["arrnet"]["aliases"] == [
+        "sonarr",
+        "radarr",
+        "arr-sonarr",
+        "arr-radarr",
+    ]
+    assert service["volumes"] == [
+        "${ARR_CONFIG_ROOT}/unarr:/config",
+        "${ARR_DATA_ROOT}:/data",
+    ]
+
+
+def test_sonarr_and_radarr_are_not_separate_services():
+    assert not {"sonarr", "radarr"}.intersection(render()["services"])

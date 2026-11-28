@@ -50,6 +50,7 @@ let
     configuration.systemd.services.arr-config-provisioner.environment.ARR_PROVISIONER_DESIRED_STATE_DIR;
   services = configuration.systemd.services;
   alwaysOnApply = services.arr-stack-front-ends-compose.serviceConfig.ExecStart;
+  onDemandServices = configuration.custom.arrStackOnDemandSupervisor.onDemandServices;
 in
 {
   deployment =
@@ -75,6 +76,9 @@ in
       test -f ${desiredState}/prowlarr/indexer.json
       test -f ${desiredState}/sonarr/notification.json
       test -f ${desiredState}/radarr/notification.json
+      ${pkgs.lib.concatMapStringsSep "\n" (
+        service: "grep -qx -- '    container_name: arr-${service}' ${compose}"
+      ) onDemandServices}
       grep -q -- "up --detach --wait --wait-timeout" ${alwaysOnApply}
       grep -q -- " qbittorrent" ${alwaysOnApply}
       cp ${compose} "$out"

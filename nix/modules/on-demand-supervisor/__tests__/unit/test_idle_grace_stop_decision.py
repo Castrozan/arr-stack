@@ -36,7 +36,7 @@ def test_active_queue_refreshes_baseline_and_never_stops(monkeypatch):
         monkeypatch, queue_active=True, last_active_epoch=0.0
     )
     supervisor_core.stop_chain_when_idle_past_grace(
-        ["compose"], ["radarr"], "/state", 1000.0, 1200, [], False
+        ["compose"], ["unarr"], "/state", 1000.0, 1200, [], False
     )
     assert written_epochs == [1000.0]
     assert stopped_service_sets == []
@@ -47,7 +47,7 @@ def test_missing_baseline_records_now_and_keeps_chain_up(monkeypatch):
         monkeypatch, queue_active=False, last_active_epoch=None
     )
     supervisor_core.stop_chain_when_idle_past_grace(
-        ["compose"], ["radarr"], "/state", 2000.0, 1200, [], False
+        ["compose"], ["unarr"], "/state", 2000.0, 1200, [], False
     )
     assert written_epochs == [2000.0]
     assert stopped_service_sets == []
@@ -58,9 +58,9 @@ def test_stops_chain_once_idle_reaches_grace(monkeypatch):
         monkeypatch, queue_active=False, last_active_epoch=0.0
     )
     supervisor_core.stop_chain_when_idle_past_grace(
-        ["compose"], ["radarr", "sonarr"], "/state", 1200.0, 1200, [], False
+        ["compose"], ["unarr", "prowlarr"], "/state", 1200.0, 1200, [], False
     )
-    assert stopped_service_sets == [["radarr", "sonarr"]]
+    assert stopped_service_sets == [["unarr", "prowlarr"]]
 
 
 def test_keeps_chain_up_while_idle_stays_below_grace(monkeypatch):
@@ -68,6 +68,6 @@ def test_keeps_chain_up_while_idle_stays_below_grace(monkeypatch):
         monkeypatch, queue_active=False, last_active_epoch=100.0
     )
     supervisor_core.stop_chain_when_idle_past_grace(
-        ["compose"], ["radarr"], "/state", 1200.0, 1200, [], False
+        ["compose"], ["unarr"], "/state", 1200.0, 1200, [], False
     )
     assert stopped_service_sets == []
