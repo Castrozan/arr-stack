@@ -71,8 +71,15 @@ def library_bind_address(stack):
     return addresses[0]
 
 
+def library_config_path(stack, application):
+    directory = stack / "config"
+    if application in ("sonarr", "radarr"):
+        directory = directory / "unarr"
+    return directory / application / "config.xml"
+
+
 def library_api_key(stack, application):
-    text = (stack / "config" / application / "config.xml").read_text()
+    text = library_config_path(stack, application).read_text()
     _, opening, remainder = text.partition("<ApiKey>")
     key, closing, _ = remainder.partition("</ApiKey>")
     if not opening or not closing or not key.strip():

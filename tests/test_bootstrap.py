@@ -16,13 +16,16 @@ def test_initialize_preserves_secrets_api_keys_and_application_state(tmp_path):
     )
     initialize(configuration, data, state)
     password = credentials(state)
-    application_key = parse(configuration / "sonarr/config.xml").findtext("ApiKey")
-    custom_file = configuration / "sonarr/custom.json"
+    application_key = parse(configuration / "unarr/sonarr/config.xml").findtext(
+        "ApiKey"
+    )
+    custom_file = configuration / "unarr/sonarr/custom.json"
     custom_file.write_text('{"existing":true}')
     initialize(configuration, data, state)
     assert credentials(state) == password
     assert (
-        parse(configuration / "sonarr/config.xml").findtext("ApiKey") == application_key
+        parse(configuration / "unarr/sonarr/config.xml").findtext("ApiKey")
+        == application_key
     )
     assert custom_file.read_text() == '{"existing":true}'
     assert stat.S_IMODE((state / "credentials.json").stat().st_mode) == 0o600
@@ -60,7 +63,7 @@ def test_bazarr_connects_to_generated_application_keys(tmp_path):
     bazarr = json.loads((configuration / "bazarr/config/config.yaml").read_text())
     for app in ("sonarr", "radarr"):
         assert bazarr[app]["apikey"] == parse(
-            configuration / app / "config.xml"
+            configuration / "unarr" / app / "config.xml"
         ).findtext("ApiKey")
         assert bazarr[app]["ip"] == app
     source = data / "torrents/test.mkv"

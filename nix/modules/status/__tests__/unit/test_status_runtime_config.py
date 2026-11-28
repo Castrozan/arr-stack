@@ -17,8 +17,8 @@ def write_stack(tmp_path, bind_line="ARR_BIND_ADDR=10.0.0.5"):
     (tmp_path / "config" / "jellyseerr" / "settings.json").write_text(
         json.dumps({"main": {"apiKey": "seer-key"}})
     )
-    (tmp_path / "config" / "radarr").mkdir(parents=True)
-    (tmp_path / "config" / "radarr" / "config.xml").write_text(
+    (tmp_path / "config" / "unarr" / "radarr").mkdir(parents=True)
+    (tmp_path / "config" / "unarr" / "radarr" / "config.xml").write_text(
         "<Config><ApiKey>rad-key</ApiKey></Config>"
     )
     (tmp_path / ".env").write_text(f"PUID=1000\n{bind_line}\n")

@@ -27,8 +27,8 @@ def stack(tmp_path):
     path = tmp_path / "config/jellyseerr"
     path.mkdir(parents=True)
     (path / "settings.json").write_text(json.dumps(settings))
-    path = tmp_path / "config/radarr"
-    path.mkdir()
+    path = tmp_path / "config/unarr/radarr"
+    path.mkdir(parents=True)
     (path / "config.xml").write_text("<Config><ApiKey>secret</ApiKey></Config>")
     (tmp_path / ".env").write_text("ARR_BIND_ADDR=127.0.0.1\n")
     return tmp_path

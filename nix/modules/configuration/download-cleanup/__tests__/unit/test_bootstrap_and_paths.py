@@ -1,4 +1,6 @@
+import importlib.util
 import os
+from pathlib import Path
 from unittest.mock import Mock
 
 import pytest
@@ -100,3 +102,24 @@ def test_bootstrap_records_shared_owner_even_when_history_maps_the_torrent(tmp_p
     ledger = Ledger(tmp_path / "cleanup.sqlite")
     bootstrap(ledger, {"sonarr": client}, torrents, filesystem)
     assert len(ledger.owners("a" * 40)) == 2
+
+
+def load_cleanup_service():
+    specification = importlib.util.spec_from_file_location(
+        "cleanup_service", Path(__file__).parents[2] / "scripts/cleanup_service.py"
+    )
+    module = importlib.util.module_from_spec(specification)
+    specification.loader.exec_module(module)
+    return module
+
+
+def test_media_api_keys_come_from_the_unarr_configuration(tmp_path):
+    keys = {"unarr/sonarr": "a" * 32, "unarr/radarr": "b" * 32, "prowlarr": "c" * 32}
+    for directory, key in keys.items():
+        configuration = tmp_path / "config" / directory / "config.xml"
+        configuration.parent.mkdir(parents=True)
+        configuration.write_text(f"<Config><ApiKey>{key}</ApiKey></Config>")
+    cleanup_service = load_cleanup_service()
+    assert cleanup_service.api_key(tmp_path, "sonarr") == "a" * 32
+    assert cleanup_service.api_key(tmp_path, "radarr") == "b" * 32
+    assert cleanup_service.api_key(tmp_path, "prowlarr") == "c" * 32

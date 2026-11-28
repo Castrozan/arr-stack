@@ -4,8 +4,7 @@ let
   configurationDirectories = [
     "qbittorrent"
     "prowlarr"
-    "sonarr"
-    "radarr"
+    "unarr"
     "bazarr"
     "jellyfin"
     "jellyseerr"

@@ -19,8 +19,13 @@ def read_bind_address(env_file, bind_address_key):
     raise SystemExit(f"{bind_address_key} not found in {env_file}")
 
 
+def app_config_path(config_root, app):
+    directory = f"unarr/{app}" if app in ("sonarr", "radarr") else app
+    return f"{config_root}/{directory}/config.xml"
+
+
 def read_app_api_key(config_root, app):
-    with open(f"{config_root}/{app}/config.xml", encoding="utf-8") as handle:
+    with open(app_config_path(config_root, app), encoding="utf-8") as handle:
         match = re.search(r"<ApiKey>([^<]+)</ApiKey>", handle.read())
     if not match:
         raise RuntimeError(f"no ApiKey element in {app} config.xml")
