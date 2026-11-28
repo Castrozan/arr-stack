@@ -17,6 +17,7 @@ class BazarrServer:
         self.profiles = []
         self.languages = [{"code2": "ja", "enabled": True}]
         self.settings = {"enabled_providers": ["custom", "podnapisi"]}
+        self.provider_settings = {}
         self.media = {
             "movies": [
                 {"radarrId": 4, "profileId": None},
@@ -38,8 +39,14 @@ class BazarrServer:
                         for value in form["languages-enabled"]
                     ]
                 for key, value in form.items():
-                    if key.startswith("settings-general-"):
-                        self.settings[key.removeprefix("settings-general-")] = value
+                    if key.startswith("settings-"):
+                        section, name = key.removeprefix("settings-").split("-", 1)
+                        target = (
+                            self.settings
+                            if section == "general"
+                            else self.provider_settings.setdefault(section, {})
+                        )
+                        target[name] = value
             else:
                 identifier_key, form_key = (
                     ("radarrId", "radarrid")
@@ -62,7 +69,10 @@ class BazarrServer:
         if path == "system/languages":
             return copy.deepcopy(self.languages)
         if path == "system/settings":
-            return {"general": copy.deepcopy(self.settings)}
+            return {
+                "general": copy.deepcopy(self.settings),
+                **copy.deepcopy(self.provider_settings),
+            }
         resource = path.split("?")[0]
         parameters = parse_qs(path.split("?", 1)[1])
         start = int(parameters["start"][0])
@@ -89,7 +99,9 @@ def test_bootstraps_subtitles_without_overwriting_other_choices():
     assert set(server.settings["enabled_providers"]) == {
         "custom",
         "embeddedsubtitles",
+        "subf2m",
     }
+    assert server.provider_settings["subf2m"]["user_agent"].startswith("Mozilla/")
     assert server.settings["movie_default_enabled"] is True
     assert server.settings["serie_default_profile"] == "10"
     assert [record["profileId"] for record in server.media["movies"]] == [10, 9]
