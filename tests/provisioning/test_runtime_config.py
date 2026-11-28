@@ -13,16 +13,24 @@ import runtime_config
 
 
 def test_read_app_api_key_extracts_key(tmp_path):
-    (tmp_path / "radarr").mkdir()
-    (tmp_path / "radarr" / "config.xml").write_text(
+    (tmp_path / "unarr" / "radarr").mkdir(parents=True)
+    (tmp_path / "unarr" / "radarr" / "config.xml").write_text(
         "<Config><ApiKey>abc123</ApiKey></Config>", encoding="utf-8"
     )
     assert runtime_config.read_app_api_key(str(tmp_path), "radarr") == "abc123"
 
 
+def test_read_app_api_key_reads_prowlarr_outside_the_unarr_directory(tmp_path):
+    (tmp_path / "prowlarr").mkdir()
+    (tmp_path / "prowlarr" / "config.xml").write_text(
+        "<Config><ApiKey>prowlarr-key</ApiKey></Config>", encoding="utf-8"
+    )
+    assert runtime_config.read_app_api_key(str(tmp_path), "prowlarr") == "prowlarr-key"
+
+
 def test_read_app_api_key_raises_runtimeerror_when_key_absent(tmp_path):
-    (tmp_path / "radarr").mkdir()
-    (tmp_path / "radarr" / "config.xml").write_text(
+    (tmp_path / "unarr" / "radarr").mkdir(parents=True)
+    (tmp_path / "unarr" / "radarr" / "config.xml").write_text(
         "<Config></Config>", encoding="utf-8"
     )
     with pytest.raises(RuntimeError):
@@ -30,8 +38,8 @@ def test_read_app_api_key_raises_runtimeerror_when_key_absent(tmp_path):
 
 
 def test_build_app_api_key_map_uses_runtime_app_keys(tmp_path):
-    (tmp_path / "sonarr").mkdir()
-    (tmp_path / "sonarr" / "config.xml").write_text(
+    (tmp_path / "unarr" / "sonarr").mkdir(parents=True)
+    (tmp_path / "unarr" / "sonarr" / "config.xml").write_text(
         "<Config><ApiKey>sonarr-key</ApiKey></Config>", encoding="utf-8"
     )
     assert runtime_config.build_app_api_key_map(

@@ -17,7 +17,8 @@ from download_cleanup.worker import CleanupWorker
 
 
 def api_key(stack_home, app):
-    configuration = (stack_home / f"config/{app}/config.xml").read_text()
+    directory = f"unarr/{app}" if app in ("sonarr", "radarr") else app
+    configuration = (stack_home / f"config/{directory}/config.xml").read_text()
     match = re.search(r"<ApiKey>([a-fA-F0-9]{32})</ApiKey>", configuration)
     if match is None:
         raise RuntimeError(f"No valid API key in {app} configuration")

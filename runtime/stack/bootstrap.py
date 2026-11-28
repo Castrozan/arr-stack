@@ -9,8 +9,9 @@ from xml.etree.ElementTree import Element, SubElement, tostring
 APPLICATION_PORTS = {"sonarr": 8989, "radarr": 7878, "prowlarr": 9696}
 CONFIGURATION_DIRECTORIES = (
     "qbittorrent",
-    "sonarr",
-    "radarr",
+    "unarr",
+    "unarr/sonarr",
+    "unarr/radarr",
     "prowlarr",
     "bazarr",
     "jellyfin",
@@ -34,6 +35,11 @@ DATA_DIRECTORIES = (
     "manga",
     "audiobooks",
 )
+
+
+def application_configuration_path(config_root, app):
+    directory = f"unarr/{app}" if app in ("sonarr", "radarr") else app
+    return config_root / directory / "config.xml"
 
 
 def create_file(path, contents, mode=0o600):
@@ -89,7 +95,10 @@ def initialize(
     group = int(os.environ.get("PGID", "1000"))
     state.mkdir(parents=True, exist_ok=True)
     if not (state / "credentials.json").exists():
-        existing = [config_root / app / "config.xml" for app in APPLICATION_PORTS]
+        existing = [
+            application_configuration_path(config_root, app)
+            for app in APPLICATION_PORTS
+        ]
         existing.append(config_root / "qbittorrent/qBittorrent/qBittorrent.conf")
         if any(path.exists() for path in existing):
             raise RuntimeError(
@@ -118,7 +127,7 @@ def initialize(
             os.chown(parent, user, group)
             parent.chmod(0o775)
     for app, port in APPLICATION_PORTS.items():
-        path = config_root / app / "config.xml"
+        path = application_configuration_path(config_root, app)
         if create_file(path, application_configuration(port), 0o640):
             os.chown(path, user, group)
     path = config_root / "qbittorrent/qBittorrent/qBittorrent.conf"
@@ -140,7 +149,7 @@ def initialize(
             from xml.etree.ElementTree import parse
 
             bazarr_configuration[app]["apikey"] = parse(
-                config_root / app / "config.xml"
+                application_configuration_path(config_root, app)
             ).findtext("ApiKey")
     path = config_root / "bazarr/config/config.yaml"
     if create_file(path, json.dumps(bazarr_configuration, indent=2), 0o640):

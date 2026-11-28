@@ -17,7 +17,7 @@ def test_native_provisioning_uses_host_addresses_and_runtime_api_keys(
     environment = tmp_path / "environment"
     environment.write_text("ARR_BIND_ADDR=192.0.2.10\n")
     for app in ("sonarr", "radarr"):
-        configuration = tmp_path / "config" / app / "config.xml"
+        configuration = tmp_path / "config" / "unarr" / app / "config.xml"
         configuration.parent.mkdir(parents=True)
         configuration.write_text(f"<Config><ApiKey>{app}-key</ApiKey></Config>")
     for name, value in {

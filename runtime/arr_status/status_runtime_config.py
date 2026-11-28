@@ -56,8 +56,15 @@ def _bind_address_from_environment_file(env_file):
     return None
 
 
+def app_config_path(app_name: str) -> Path:
+    config_directory = Path("config")
+    if app_name in ("sonarr", "radarr"):
+        config_directory = config_directory / "unarr"
+    return stack_home_directory() / config_directory / app_name / "config.xml"
+
+
 def read_app_api_key(app_name: str) -> str | None:
-    config_path = stack_home_directory() / "config" / app_name / "config.xml"
+    config_path = app_config_path(app_name)
     if not config_path.is_file():
         return None
     text = config_path.read_text(encoding="utf-8")

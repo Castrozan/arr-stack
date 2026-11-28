@@ -83,9 +83,9 @@ in
             JELLYSEERR_URL = arrStackOnDemandSupervisorConfig.jellyseerrUrl;
             JELLYSEERR_SETTINGS_FILE = "${stackHome}/config/jellyseerr/settings.json";
             RADARR_PORT = arrStackOnDemandSupervisorConfig.radarrPort;
-            RADARR_CONFIG_FILE = "${stackHome}/config/radarr/config.xml";
+            RADARR_CONFIG_FILE = "${stackHome}/config/unarr/radarr/config.xml";
             SONARR_PORT = arrStackOnDemandSupervisorConfig.sonarrPort;
-            SONARR_CONFIG_FILE = "${stackHome}/config/sonarr/config.xml";
+            SONARR_CONFIG_FILE = "${stackHome}/config/unarr/sonarr/config.xml";
             ARR_DISK_GUARD_PATH = diskGuardPath;
             ARR_DISK_GUARD_WARNING_GIGABYTES = toString diskGuardConfig.warningFreeGigabytes;
             ARR_DISK_GUARD_CRITICAL_GIGABYTES = toString diskGuardConfig.criticalFreeGigabytes;
