@@ -9,6 +9,10 @@ let
   renderingSettings = pkgs.writeText "arr-compose-settings.json" (
     builtins.toJSON {
       inherit (settings) bindAddress hardwareAcceleration containerCgroupParent;
+      onDemandBackendPorts = lib.mapAttrs (_: frontEnd: frontEnd.backendPort) settings.onDemandFrontEnds;
+      onDemandComposeServices = lib.concatMap (frontEnd: frontEnd.composeServices) (
+        lib.attrValues settings.onDemandFrontEnds
+      );
     }
   );
   compose = pkgs.runCommand "arr-stack-compose.yml" { } ''

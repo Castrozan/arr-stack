@@ -32,7 +32,7 @@ in
         User = settings.user;
         Group = settings.group;
         ExecStart = "${pkgs.python3}/bin/python3 ${./scripts/suwayomi_extension_repositories}";
-        TimeoutStartSec = "5min";
+        TimeoutStartSec = "330s";
       };
     };
   };

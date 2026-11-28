@@ -23,6 +23,13 @@ let
           enable = true;
           user = "media";
           bindAddress = "192.0.2.10";
+          onDemandFrontEnds.suwayomi = {
+            composeServices = [
+              "flaresolverr"
+              "suwayomi"
+            ];
+            backendPort = 24567;
+          };
           secrets = builtins.listToAttrs (
             map
               (name: {
@@ -43,6 +50,7 @@ let
     ];
   };
   configuration = system.config;
+  yamlPython = pkgs.python3.withPackages (packages: [ packages.pyyaml ]);
   home = configuration.home-manager.users.media;
   compose = home.home.file."arr-stack/docker-compose.yml".source;
   environment = pkgs.writeText "arr-check.env" home.home.file."arr-stack/.env".text;
@@ -71,6 +79,8 @@ in
     assert builtins.elem "arr-stack-front-ends-compose.service"
       services.jellyseerr-account-permission-provisioner.after;
     assert builtins.elem "arr-stack-front-ends-compose.service" services.arr-download-cleanup.after;
+    assert services ? arr-stack-on-demand-suwayomi;
+    assert services.arr-stack-on-demand-suwayomi.unitConfig.StopWhenUnneeded;
     pkgs.runCommand "arr-stack-deployment-check" { nativeBuildInputs = [ pkgs.docker-compose ]; } ''
       docker-compose --file ${compose} --env-file ${environment} config --quiet
       test -f ${desiredState}/prowlarr/indexer.json
@@ -81,6 +91,16 @@ in
       ) onDemandServices}
       grep -q -- "up --detach --wait --wait-timeout" ${alwaysOnApply}
       grep -q -- " qbittorrent" ${alwaysOnApply}
+      ! grep -q -- " suwayomi" ${alwaysOnApply}
+      ! grep -q -- " flaresolverr" ${alwaysOnApply}
+      ${yamlPython}/bin/python3 -c '
+      import sys
+      import yaml
+      services = yaml.safe_load(open(sys.argv[1]))["services"]
+      assert services["suwayomi"]["ports"] == ["127.0.0.1:24567:4567"], services["suwayomi"]["ports"]
+      assert services["suwayomi"]["restart"] == "no"
+      assert services["flaresolverr"]["restart"] == "no"
+      ' ${compose}
       cp ${compose} "$out"
     '';
 }

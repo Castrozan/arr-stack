@@ -10,6 +10,7 @@ in
     ../modules/tailscale-funnel/arr-media-tailscale-funnel-nixos.nix
     ../modules/login-rate-limit-proxy/arr-media-login-ratelimit-proxy-nixos.nix
     ../modules/on-demand-supervisor/arr-stack-on-demand-supervisor-nixos.nix
+    ../modules/on-demand-front-ends/arr-stack-on-demand-front-ends-nixos.nix
     ../modules/jellyseerr-notifications/jellyseerr-notifications-nixos.nix
     ../modules/configuration/arr-config-provisioner-nixos.nix
     ../modules/configuration/download-cleanup/arr-download-cleanup-nixos.nix
@@ -46,6 +47,7 @@ in
           accounts
           hardwareAcceleration
           containerCgroupParent
+          onDemandFrontEnds
           jellyfinPublicUrl
           readmeabookPublicUrl
           publicRequesterUsername

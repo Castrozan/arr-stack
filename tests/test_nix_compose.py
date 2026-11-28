@@ -16,6 +16,8 @@ def render(**overrides):
         "bindAddress": "192.0.2.10",
         "containerCgroupParent": None,
         "hardwareAcceleration": "cpu",
+        "onDemandBackendPorts": {},
+        "onDemandComposeServices": [],
         **overrides,
     }
     return RENDERER.render_compose(
@@ -107,3 +109,30 @@ def test_unarr_serves_both_servarr_names_from_one_local_build():
 
 def test_sonarr_and_radarr_are_not_separate_services():
     assert not {"sonarr", "radarr"}.intersection(render()["services"])
+
+
+ON_DEMAND_FRONT_END = {
+    "onDemandBackendPorts": {"suwayomi": 24567},
+    "onDemandComposeServices": ["flaresolverr", "suwayomi"],
+}
+
+
+def test_on_demand_front_end_publishes_only_its_loopback_backend_port():
+    service = render(**ON_DEMAND_FRONT_END)["services"]["suwayomi"]
+    assert service["ports"] == ["127.0.0.1:24567:4567"]
+    assert service["restart"] == "no"
+
+
+def test_on_demand_compose_services_never_restart_on_their_own():
+    services = render(**ON_DEMAND_FRONT_END)["services"]
+    assert services["flaresolverr"]["restart"] == "no"
+    assert services["flaresolverr"]["ports"] == (
+        render()["services"]["flaresolverr"]["ports"]
+    )
+
+
+def test_services_outside_the_on_demand_front_end_render_byte_identically():
+    baseline = render()["services"]
+    services = render(**ON_DEMAND_FRONT_END)["services"]
+    for name in baseline.keys() - {"suwayomi", "flaresolverr"}:
+        assert yaml.safe_dump(services[name]) == yaml.safe_dump(baseline[name])

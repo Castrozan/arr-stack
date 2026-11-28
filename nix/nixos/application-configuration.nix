@@ -11,6 +11,9 @@ let
     settings.dataMountUnit != null && settings.dataDeviceUnit != null
   ) "arr-stack-drive-guard.service";
   downloadChainStackUnits = lib.optionals settings.keepChainAlwaysOn alwaysOnStackUnits;
+  onDemandComposeServices = lib.concatMap (frontEnd: frontEnd.composeServices) (
+    lib.attrValues settings.onDemandFrontEnds
+  );
 in
 {
   config = lib.mkIf settings.enable {
@@ -35,7 +38,7 @@ in
           dataDeviceUnit = if settings.dataDeviceUnit == null then "" else settings.dataDeviceUnit;
           dataMountUnit = if settings.dataMountUnit == null then "" else settings.dataMountUnit;
           composeDeclarationProviderUnits = [ homeUnit ];
-          frontEndServices = [
+          frontEndServices = lib.subtractLists onDemandComposeServices [
             "jellyfin"
             "jellyseerr"
             "suwayomi"

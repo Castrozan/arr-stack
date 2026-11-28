@@ -12,8 +12,15 @@ def configuration_path(volume):
     return "${ARR_CONFIG_ROOT}/" + nested.get(volume, volume)
 
 
+def loopback_publication(backend_port, published_mapping):
+    container_port = published_mapping.rsplit(":", 1)[1]
+    return f"127.0.0.1:{backend_port}:{container_port}"
+
+
 def render_compose(document, settings):
     services = document["services"]
+    on_demand_backend_ports = settings["onDemandBackendPorts"]
+    on_demand_compose_services = settings["onDemandComposeServices"]
     for name in ("initialize", "configure", "manage", "cleanup"):
         services.pop(name)
     for name, service in services.items():
@@ -22,6 +29,7 @@ def render_compose(document, settings):
         service["restart"] = (
             "no"
             if name in ("qbittorrent", "unarr", "prowlarr", "bazarr")
+            or name in on_demand_compose_services
             else "unless-stopped"
         )
         service.get("depends_on", {}).pop("initialize", None)
@@ -58,6 +66,10 @@ def render_compose(document, settings):
         if name == "qbittorrent":
             service["ports"] = [
                 port for port in service["ports"] if not port.endswith(("/tcp", "/udp"))
+            ]
+        if name in on_demand_backend_ports:
+            service["ports"] = [
+                loopback_publication(on_demand_backend_ports[name], service["ports"][0])
             ]
         if (
             name in ("jellyfin", "jellyseerr")

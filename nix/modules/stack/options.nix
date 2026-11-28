@@ -57,6 +57,24 @@ in
       default = null;
       description = "Existing media container parent cgroup.";
     };
+    onDemandFrontEnds = mkOption {
+      type = types.attrsOf (
+        types.submodule {
+          options = {
+            composeServices = mkOption {
+              type = types.listOf types.str;
+              description = "Compose services started and stopped together as one on-demand front end.";
+            };
+            backendPort = mkOption {
+              type = types.port;
+              description = "Loopback host port that the keyed compose service publishes while the front end runs.";
+            };
+          };
+        }
+      );
+      default = { };
+      description = "Compose front ends run only while in use, keyed by the compose service whose published port moves to loopback.";
+    };
     jellyfinPublicUrl = mkOption {
       type = types.str;
       default = "http://${config.services.arrStack.bindAddress}:8096";
