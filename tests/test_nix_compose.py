@@ -136,3 +136,15 @@ def test_services_outside_the_on_demand_front_end_render_byte_identically():
     services = render(**ON_DEMAND_FRONT_END)["services"]
     for name in baseline.keys() - {"suwayomi", "flaresolverr"}:
         assert yaml.safe_dump(services[name]) == yaml.safe_dump(baseline[name])
+
+
+def test_on_demand_front_ends_start_without_serial_health_waits():
+    services = render()["services"]
+    assert services["suwayomi"]["depends_on"]["flaresolverr"]["condition"] == (
+        "service_started"
+    )
+    for name in ("suwayomi", "flaresolverr"):
+        assert services[name]["healthcheck"]["start_interval"] == "1s"
+    assert "-XX:+AutoCreateSharedArchive" in (
+        services["suwayomi"]["environment"]["JAVA_TOOL_OPTIONS"]
+    )
