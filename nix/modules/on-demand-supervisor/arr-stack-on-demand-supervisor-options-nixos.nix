@@ -28,7 +28,7 @@
     idleGraceSeconds = lib.mkOption {
       type = lib.types.int;
       default = 1200;
-      description = "How long the download chain may sit with no active download queue and no actionable request before the supervisor stops it, covering post-download import and a brief search with no immediate result without flapping.";
+      description = "How long the download chain may sit with no active download queue and no actionable request before the supervisor stops it, covering post-download import and a brief search with no immediate result without flapping. A queued download that is still downloading with no ETA a day after it was added counts as dead rather than active, so a torrent that never finds metadata or peers cannot pin the chain up; it gets another chance on every later wake.";
     };
 
     pollIntervalSeconds = lib.mkOption {

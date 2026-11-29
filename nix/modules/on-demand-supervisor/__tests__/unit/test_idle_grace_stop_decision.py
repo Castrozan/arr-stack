@@ -13,7 +13,9 @@ def patch_decision_dependencies(monkeypatch, queue_active, last_active_epoch):
     written_epochs = []
     stopped_service_sets = []
     monkeypatch.setattr(
-        supervisor_core, "arr_download_queue_active", lambda endpoints: queue_active
+        supervisor_core,
+        "arr_download_queue_active",
+        lambda endpoints, now: queue_active,
     )
     monkeypatch.setattr(
         supervisor_core, "read_last_active_epoch", lambda path: last_active_epoch

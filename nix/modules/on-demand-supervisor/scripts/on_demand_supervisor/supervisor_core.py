@@ -77,7 +77,7 @@ def stop_chain_when_idle_past_grace(
     arr_endpoints,
     dry_run,
 ):
-    if arr_download_queue_active(arr_endpoints):
+    if arr_download_queue_active(arr_endpoints, now_epoch):
         write_last_active_epoch(state_file_path, now_epoch)
         log("download queue active; keeping chain up")
         return
