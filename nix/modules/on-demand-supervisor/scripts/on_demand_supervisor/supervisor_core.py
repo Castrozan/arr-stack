@@ -10,10 +10,12 @@ from missing_search.schedule import (
     wake_chain_if_sweep_due,
 )
 from mount_health_guard import enforce_data_mount_guard
+from readmeabook_client import read_audiobook_demand, trigger_missing_audiobook_search
 from runtime_environment import log, read_arr_api_key_from_config_xml
 from download_chain_control import (
     read_last_active_epoch,
     running_on_demand_services,
+    start_chain_reconcilers,
     start_on_demand_services,
     stop_on_demand_services,
     write_last_active_epoch,
@@ -43,7 +45,7 @@ def keep_chain_up_for_actionable_requests(
 ):
     if not unarr_running:
         log(
-            f"actionable requests (pending={len(recent_pending_request_ids)} "
+            f"chain needed (pending={len(recent_pending_request_ids)} "
             f"failed={len(failed_request_ids)}); starting chain"
         )
         start_on_demand_services(base_command, on_demand_services, dry_run)
@@ -56,6 +58,14 @@ def keep_chain_up_for_actionable_requests(
         retry_request,
         log,
     )
+
+
+def reconcile_freshly_started_chain(configuration, audiobook_demand, dry_run):
+    start_chain_reconcilers(
+        configuration.get("chain_start_reconciler_units", []), dry_run
+    )
+    if audiobook_demand.recent_awaiting_search_count:
+        trigger_missing_audiobook_search(configuration.get("readmeabook"), dry_run)
 
 
 def stop_chain_when_idle_past_grace(
@@ -131,8 +141,22 @@ def run_supervisor_tick(configuration, now_epoch, dry_run):
         now_epoch,
         configuration["recent_pending_window_seconds"],
     )
-    chain_should_be_up = jellyseerr_client.has_actionable_request_ids(
-        recent_pending_request_ids, failed_request_ids
+    audiobook_demand = read_audiobook_demand(
+        configuration.get("readmeabook"),
+        now_epoch,
+        configuration["recent_pending_window_seconds"],
+    )
+    if audiobook_demand.wants_chain:
+        log(
+            f"audiobook requests need the chain "
+            f"(active={audiobook_demand.active_request_count} "
+            f"recent-awaiting-search={audiobook_demand.recent_awaiting_search_count})"
+        )
+    chain_should_be_up = (
+        jellyseerr_client.has_actionable_request_ids(
+            recent_pending_request_ids, failed_request_ids
+        )
+        or audiobook_demand.wants_chain
     )
     unarr_running = "unarr" in running_on_demand_services(
         base_command, on_demand_services
@@ -152,10 +176,15 @@ def run_supervisor_tick(configuration, now_epoch, dry_run):
             unarr_running,
             dry_run,
         )
+        if not unarr_running:
+            reconcile_freshly_started_chain(configuration, audiobook_demand, dry_run)
         return
 
     if not unarr_running:
-        wake_chain_if_sweep_due(configuration, effective_services, now_epoch, dry_run)
+        if wake_chain_if_sweep_due(
+            configuration, effective_services, now_epoch, dry_run
+        ):
+            reconcile_freshly_started_chain(configuration, audiobook_demand, dry_run)
         return
 
     maybe_alert_blocked_imports(configuration, now_epoch, dry_run)

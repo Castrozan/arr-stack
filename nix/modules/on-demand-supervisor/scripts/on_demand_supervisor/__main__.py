@@ -41,6 +41,17 @@ def resolve_disk_guard_configuration():
     }
 
 
+def resolve_readmeabook_configuration():
+    password_file = os.environ.get("READMEABOOK_PASSWORD_FILE", "")
+    if not password_file:
+        return None
+    return {
+        "url": required_environment_value("READMEABOOK_URL"),
+        "username": required_environment_value("READMEABOOK_USERNAME"),
+        "password_file": password_file,
+    }
+
+
 def resolve_configuration():
     env_file = required_environment_value("ARR_ENV_FILE")
     bind_address = read_arr_bind_address_from_env_file(
@@ -81,6 +92,10 @@ def resolve_configuration():
         "radarr_config_file": required_environment_value("RADARR_CONFIG_FILE"),
         "sonarr_config_file": required_environment_value("SONARR_CONFIG_FILE"),
         "disk_guard": resolve_disk_guard_configuration(),
+        "readmeabook": resolve_readmeabook_configuration(),
+        "chain_start_reconciler_units": os.environ.get(
+            "ARR_CHAIN_START_RECONCILER_UNITS", ""
+        ).split(),
     }
 
 

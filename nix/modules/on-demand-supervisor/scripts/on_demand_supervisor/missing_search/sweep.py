@@ -1,4 +1,4 @@
-from missing_search_api import (
+from missing_search.api import (
     active_indexer_count,
     monitored_missing_records,
     queued_records,

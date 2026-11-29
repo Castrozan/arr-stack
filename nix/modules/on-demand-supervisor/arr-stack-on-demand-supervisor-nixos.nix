@@ -8,6 +8,7 @@ let
   arrStackOnDemandSupervisorConfig = config.custom.arrStackOnDemandSupervisor;
   diskGuardConfig = arrStackOnDemandSupervisorConfig.diskGuard;
   mountGuardConfig = arrStackOnDemandSupervisorConfig.mountGuard;
+  readMeABookConfig = arrStackOnDemandSupervisorConfig.readMeABook;
   supervisorPackageDirectory = ./scripts/on_demand_supervisor;
   stateDirectoryName = "arr-stack-on-demand-supervisor";
   stackHome = arrStackOnDemandSupervisorConfig.stackHomeDirectory;
@@ -100,6 +101,10 @@ in
             ARR_DISK_ALERT_EMAIL_SENDER = diskGuardConfig.alertEmailSender;
             ARR_DISK_ALERT_EMAIL_RECIPIENT = diskGuardConfig.alertEmailRecipient;
             ARR_DISK_ALERT_APP_PASSWORD_FILE = diskGuardConfig.alertAppPasswordSecretFile;
+            ARR_CHAIN_START_RECONCILER_UNITS = lib.concatStringsSep " " arrStackOnDemandSupervisorConfig.chainStartReconcilerUnits;
+            READMEABOOK_URL = readMeABookConfig.url;
+            READMEABOOK_USERNAME = readMeABookConfig.username;
+            READMEABOOK_PASSWORD_FILE = readMeABookConfig.passwordSecretFile;
           };
           serviceConfig = {
             Type = "oneshot";

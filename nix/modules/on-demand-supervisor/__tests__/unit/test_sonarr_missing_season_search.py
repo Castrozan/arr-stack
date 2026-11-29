@@ -9,7 +9,7 @@ SUPERVISOR_PACKAGE_DIRECTORY_PATH = (
 sys.path.insert(0, str(SUPERVISOR_PACKAGE_DIRECTORY_PATH))
 
 missing_search_sweep = importlib.import_module("missing_search.sweep")
-missing_search_api = importlib.import_module("missing_search_api")
+missing_search_api = importlib.import_module("missing_search.api")
 sonarr_search_planning = importlib.import_module(
     "missing_search.sonarr_search_planning"
 )

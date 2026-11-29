@@ -4,7 +4,7 @@ from xml.etree.ElementTree import ParseError
 
 from disk_alert_email import deliver_alert_message_best_effort
 from download_chain_control import read_last_active_epoch, write_last_active_epoch
-from missing_search_api import queued_records
+from missing_search.api import queued_records
 from runtime_environment import log, read_arr_api_key_from_config_xml
 
 IMPORT_ALERT_INTERVAL_SECONDS = 86400

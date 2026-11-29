@@ -13,7 +13,7 @@ from import_repair.redundant_downloads.filesystem import (
 )
 from import_repair.redundant_downloads.validation import validated_download
 from import_repair.redundant_downloads.selection import select_downloads
-from missing_search_api import queued_records
+from missing_search.api import queued_records
 from runtime_environment import log, read_arr_api_key_from_config_xml
 
 

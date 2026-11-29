@@ -59,6 +59,10 @@ let
   services = configuration.systemd.services;
   alwaysOnApply = services.arr-stack-front-ends-compose.serviceConfig.ExecStart;
   onDemandServices = configuration.custom.arrStackOnDemandSupervisor.onDemandServices;
+  idleChainServices =
+    (system.extendModules {
+      modules = [ { services.arrStack.keepChainAlwaysOn = false; } ];
+    }).config.systemd.services;
 in
 {
   deployment =
@@ -81,6 +85,14 @@ in
     assert builtins.elem "arr-stack-front-ends-compose.service" services.arr-download-cleanup.after;
     assert services ? arr-stack-on-demand-suwayomi;
     assert services.arr-stack-on-demand-suwayomi.unitConfig.StopWhenUnneeded;
+    assert !(services.arr-config-provisioner.serviceConfig ? ExecCondition);
+    assert services.arr-stack-on-demand-supervisor.environment.ARR_CHAIN_START_RECONCILER_UNITS == "";
+    assert idleChainServices.arr-config-provisioner.serviceConfig ? ExecCondition;
+    assert
+      idleChainServices.arr-stack-on-demand-supervisor.environment.ARR_CHAIN_START_RECONCILER_UNITS
+      == "arr-config-provisioner.service";
+    assert
+      !(builtins.elem "arr-stack-front-ends-compose.service" idleChainServices.arr-download-cleanup.after);
     pkgs.runCommand "arr-stack-deployment-check" { nativeBuildInputs = [ pkgs.docker-compose ]; } ''
       docker-compose --file ${compose} --env-file ${environment} config --quiet
       test -f ${desiredState}/prowlarr/indexer.json

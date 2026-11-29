@@ -1,4 +1,9 @@
-{ config, lib, ... }:
+{
+  config,
+  lib,
+  pkgs,
+  ...
+}:
 let
   settings = config.services.arrStack;
   secret = name: settings.secrets.${name}.file or "";
@@ -11,12 +16,27 @@ let
     settings.dataMountUnit != null && settings.dataDeviceUnit != null
   ) "arr-stack-drive-guard.service";
   downloadChainStackUnits = lib.optionals settings.keepChainAlwaysOn alwaysOnStackUnits;
+  audiobooksEnabled = secret "audiobookshelfPassword" != "" && secret "readmeabookPassword" != "";
+  chainReconcilerUnits = [
+    "arr-config-provisioner"
+  ]
+  ++ lib.optional audiobooksEnabled "arr-audiobook-provisioner";
+  downloadChainRunning = pkgs.writeShellScript "arr-download-chain-running" ''
+    for container in arr-unarr arr-prowlarr arr-qbittorrent; do
+      [ "$(${pkgs.docker}/bin/docker inspect --format '{{.State.Running}}' "$container" 2>/dev/null)" = true ] || exit 1
+    done
+  '';
   onDemandComposeServices = lib.concatMap (frontEnd: frontEnd.composeServices) (
     lib.attrValues settings.onDemandFrontEnds
   );
 in
 {
   config = lib.mkIf settings.enable {
+    systemd.services = lib.mkIf (!settings.keepChainAlwaysOn) (
+      lib.genAttrs chainReconcilerUnits (_: {
+        serviceConfig.ExecCondition = "${downloadChainRunning}";
+      })
+    );
     custom = {
       arrMediaTailscaleFunnel = {
         enable = true;
@@ -26,6 +46,14 @@ in
         enable = true;
         stackHomeDirectory = stack;
         inherit (settings) keepChainAlwaysOn;
+        chainStartReconcilerUnits = lib.optionals (!settings.keepChainAlwaysOn) (
+          map (unit: "${unit}.service") chainReconcilerUnits
+        );
+        readMeABook = lib.mkIf audiobooksEnabled {
+          url = "http://${settings.bindAddress}:3030";
+          username = settings.loginUsername;
+          passwordSecretFile = secret "readmeabookPassword";
+        };
         diskGuard = {
           path = "${stack}/data";
           alertSmtpUsername = settings.smtp.username;
@@ -105,7 +133,7 @@ in
         passwordSecretFile = secret "bazarrPassword";
       };
       audiobookProvisioner = {
-        enable = secret "audiobookshelfPassword" != "" && secret "readmeabookPassword" != "";
+        enable = audiobooksEnabled;
         audiobookshelfBaseUrl = "http://${settings.bindAddress}:13378";
         readmeabookBaseUrl = "http://${settings.bindAddress}:3030";
         prowlarrBaseUrl = "http://${settings.bindAddress}:9696";

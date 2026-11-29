@@ -55,6 +55,32 @@
       description = "When true, the supervisor keeps the whole download chain up on every tick and never idles it down, trading the on-demand savings for a chain that is always running so Sonarr and Radarr catch newly aired episodes of monitored series the moment they release rather than at the next scheduled missing-item sweep. Leave false for pure on-demand.";
     };
 
+    chainStartReconcilerUnits = lib.mkOption {
+      type = lib.types.listOf lib.types.str;
+      default = [ ];
+      description = "Units the supervisor starts without blocking once a stopped download chain it woke is healthy, so config reconcilers that need the running apps, skipped while the chain was down at boot or rebuild, apply their desired state on every wake.";
+    };
+
+    readMeABook = {
+      url = lib.mkOption {
+        type = lib.types.str;
+        default = "";
+        description = "Host-reachable ReadMeABook base URL the supervisor reads audiobook demand from; ReadMeABook searches Prowlarr and downloads through qBittorrent itself, outside Jellyseerr and the Radarr/Sonarr queues.";
+      };
+
+      username = lib.mkOption {
+        type = lib.types.str;
+        default = "";
+        description = "ReadMeABook admin account the supervisor logs in as to count requests across all users and trigger its missing-audiobook search.";
+      };
+
+      passwordSecretFile = lib.mkOption {
+        type = lib.types.str;
+        default = "";
+        description = "Path to the agenix-decrypted ReadMeABook admin password. Empty disables the audiobook demand source. When set, an active audiobook request (pending, searching, downloading or processing) keeps the chain up, an awaiting-search request younger than recentPendingWindowSeconds wakes it, and every wake for one and every missing-item sweep triggers ReadMeABook's missing-audiobook search, which otherwise only runs nightly.";
+      };
+    };
+
     bindAddressKey = lib.mkOption {
       type = lib.types.str;
       default = "ARR_BIND_ADDR";

@@ -2,6 +2,8 @@ import subprocess
 
 from runtime_environment import log
 
+CHAIN_HEALTHY_TIMEOUT_SECONDS = "300"
+
 
 def compose_base_command(
     docker_compose_binary, compose_file, env_file, project_directory, project_name
@@ -59,7 +61,22 @@ def start_on_demand_services(base_command, on_demand_services, dry_run):
     if dry_run:
         log(f"[dry-run] would start chain: {' '.join(on_demand_services)}")
         return
-    subprocess.run(base_command + ["up", "--detach"] + on_demand_services, check=True)
+    subprocess.run(
+        base_command
+        + ["up", "--detach", "--wait", "--wait-timeout", CHAIN_HEALTHY_TIMEOUT_SECONDS]
+        + on_demand_services,
+        check=True,
+    )
+
+
+def start_chain_reconcilers(reconciler_units, dry_run):
+    if not reconciler_units:
+        return
+    if dry_run:
+        log(f"[dry-run] would start reconcilers: {' '.join(reconciler_units)}")
+        return
+    log(f"chain started; running reconcilers {' '.join(reconciler_units)}")
+    subprocess.run(["systemctl", "start", "--no-block"] + reconciler_units, check=True)
 
 
 def stop_on_demand_services(base_command, on_demand_services, dry_run):
