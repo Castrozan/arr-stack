@@ -10,6 +10,13 @@ SUPERVISOR_PACKAGE_DIRECTORY_PATH = (
 sys.path.insert(0, str(SUPERVISOR_PACKAGE_DIRECTORY_PATH))
 
 import jellyseerr_client
+import supervisor_core
+
+CONFIGURATION = {
+    "jellyseerr_url": "http://jellyseerr",
+    "jellyseerr_api_key": "key",
+    "recent_pending_window_seconds": 1,
+}
 
 
 def fail_with(error):
@@ -19,16 +26,28 @@ def fail_with(error):
     return http_request
 
 
-def test_refused_jellyseerr_is_asleep_with_no_actionable_requests(monkeypatch):
+def refuse(monkeypatch):
     monkeypatch.setattr(
         jellyseerr_client,
         "http_request",
         fail_with(urllib.error.URLError(ConnectionRefusedError())),
     )
-    assert jellyseerr_client.actionable_requests("http://jellyseerr", "key", 0, 1) == (
+
+
+def test_sleeping_jellyseerr_has_no_new_requests_while_the_chain_is_down(
+    monkeypatch,
+):
+    refuse(monkeypatch)
+    assert supervisor_core.read_jellyseerr_demand(CONFIGURATION, 0, False) == (
         [],
         [],
     )
+
+
+def test_refusing_jellyseerr_fails_the_tick_while_the_chain_runs(monkeypatch):
+    refuse(monkeypatch)
+    with pytest.raises(jellyseerr_client.JellyseerrAsleep):
+        supervisor_core.read_jellyseerr_demand(CONFIGURATION, 0, True)
 
 
 def test_other_jellyseerr_network_failures_still_fail_the_tick(monkeypatch):
@@ -38,4 +57,4 @@ def test_other_jellyseerr_network_failures_still_fail_the_tick(monkeypatch):
         fail_with(urllib.error.URLError(TimeoutError())),
     )
     with pytest.raises(urllib.error.URLError):
-        jellyseerr_client.actionable_requests("http://jellyseerr", "key", 0, 1)
+        supervisor_core.read_jellyseerr_demand(CONFIGURATION, 0, False)

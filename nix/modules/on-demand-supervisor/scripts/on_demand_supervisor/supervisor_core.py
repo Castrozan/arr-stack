@@ -10,7 +10,11 @@ from missing_search.schedule import (
     wake_chain_if_sweep_due,
 )
 from mount_health_guard import enforce_data_mount_guard
-from readmeabook_client import read_audiobook_demand, trigger_missing_audiobook_search
+from readmeabook_client import (
+    UNREADABLE_AUDIOBOOK_DEMAND,
+    read_audiobook_demand,
+    trigger_missing_audiobook_search,
+)
 from runtime_environment import log, read_arr_api_key_from_config_xml
 from download_chain_control import (
     hold_download_chain_front_ends,
@@ -21,7 +25,7 @@ from download_chain_control import (
     stop_on_demand_services,
     write_last_active_epoch,
 )
-from jellyseerr_client import actionable_requests, retry_request
+from jellyseerr_client import JellyseerrAsleep, actionable_requests, retry_request
 
 
 def held_down_services_from_disk_guard(configuration, base_command, now_epoch, dry_run):
@@ -29,6 +33,36 @@ def held_down_services_from_disk_guard(configuration, base_command, now_epoch, d
     if not disk_guard:
         return []
     return enforce_disk_space_guard(disk_guard, base_command, now_epoch, dry_run)
+
+
+def read_jellyseerr_demand(configuration, now_epoch, chain_running):
+    try:
+        return actionable_requests(
+            configuration["jellyseerr_url"],
+            configuration["jellyseerr_api_key"],
+            now_epoch,
+            configuration["recent_pending_window_seconds"],
+        )
+    except JellyseerrAsleep:
+        if chain_running:
+            raise
+        log("jellyseerr is asleep; no request can be new")
+        return [], []
+
+
+def read_audiobook_demand_for_chain(configuration, now_epoch, chain_running):
+    audiobook_demand = read_audiobook_demand(
+        configuration.get("readmeabook"),
+        now_epoch,
+        configuration["recent_pending_window_seconds"],
+    )
+    if not audiobook_demand.asleep:
+        return audiobook_demand
+    if chain_running:
+        log("readmeabook refused while the chain runs; its demand is unreadable")
+        return UNREADABLE_AUDIOBOOK_DEMAND
+    log("readmeabook is asleep; no audiobook demand")
+    return audiobook_demand
 
 
 def keep_chain_up_for_actionable_requests(
@@ -149,16 +183,14 @@ def run_supervisor_tick(configuration, now_epoch, dry_run):
         write_last_active_epoch(state_file_path, now_epoch)
         return
 
-    recent_pending_request_ids, failed_request_ids = actionable_requests(
-        jellyseerr_url,
-        jellyseerr_api_key,
-        now_epoch,
-        configuration["recent_pending_window_seconds"],
+    unarr_running = "unarr" in running_on_demand_services(
+        base_command, on_demand_services
     )
-    audiobook_demand = read_audiobook_demand(
-        configuration.get("readmeabook"),
-        now_epoch,
-        configuration["recent_pending_window_seconds"],
+    recent_pending_request_ids, failed_request_ids = read_jellyseerr_demand(
+        configuration, now_epoch, unarr_running
+    )
+    audiobook_demand = read_audiobook_demand_for_chain(
+        configuration, now_epoch, unarr_running
     )
     if audiobook_demand.wants_chain:
         log(
@@ -171,9 +203,6 @@ def run_supervisor_tick(configuration, now_epoch, dry_run):
             recent_pending_request_ids, failed_request_ids
         )
         or audiobook_demand.wants_chain
-    )
-    unarr_running = "unarr" in running_on_demand_services(
-        base_command, on_demand_services
     )
 
     if chain_should_be_up:

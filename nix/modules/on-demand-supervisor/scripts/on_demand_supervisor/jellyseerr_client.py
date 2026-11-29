@@ -1,7 +1,11 @@
 import json
 
 from http_client import connection_refused, http_request
-from runtime_environment import log, parse_iso8601_to_epoch
+from runtime_environment import parse_iso8601_to_epoch
+
+
+class JellyseerrAsleep(Exception):
+    pass
 
 
 def actionable_requests(base_url, api_key, now_epoch, recent_pending_window_seconds):
@@ -12,10 +16,9 @@ def actionable_requests(base_url, api_key, now_epoch, recent_pending_window_seco
             {"X-Api-Key": api_key},
         )
     except OSError as error:
-        if not connection_refused(error):
-            raise
-        log("jellyseerr is asleep; no request can be new")
-        return [], []
+        if connection_refused(error):
+            raise JellyseerrAsleep(f"{base_url} refused the connection") from error
+        raise
     if status_code != 200:
         raise SystemExit(f"jellyseerr request listing returned {status_code}")
     results = json.loads(body).get("results", [])

@@ -107,8 +107,8 @@ def test_sleeping_readmeabook_has_no_demand_and_is_not_searched(tmp_path, monkey
     endpoint = readmeabook_endpoint(tmp_path)
     monkeypatch.setattr(readmeabook_client, "http_request", refuse)
     demand = readmeabook_client.read_audiobook_demand(endpoint, NOW_EPOCH, 1)
-    assert demand == readmeabook_client.NO_AUDIOBOOK_DEMAND
-    assert demand.readable
+    assert demand == readmeabook_client.ASLEEP_AUDIOBOOK_DEMAND
+    assert demand.readable and not demand.wants_chain
     readmeabook_client.trigger_missing_audiobook_search(endpoint, False)
     assert len(calls) == 2
 
