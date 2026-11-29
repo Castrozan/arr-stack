@@ -13,6 +13,7 @@ from mount_health_guard import enforce_data_mount_guard
 from readmeabook_client import read_audiobook_demand, trigger_missing_audiobook_search
 from runtime_environment import log, read_arr_api_key_from_config_xml
 from download_chain_control import (
+    hold_download_chain_front_ends,
     read_last_active_epoch,
     running_on_demand_services,
     start_chain_reconcilers,
@@ -61,6 +62,9 @@ def keep_chain_up_for_actionable_requests(
 
 
 def reconcile_freshly_started_chain(configuration, audiobook_demand, dry_run):
+    hold_download_chain_front_ends(
+        configuration.get("download_chain_hold_unit"), True, True, dry_run
+    )
     start_chain_reconcilers(
         configuration.get("chain_start_reconciler_units", []), dry_run
     )
@@ -96,6 +100,16 @@ def stop_chain_when_idle_past_grace(
         log(
             f"idle {int(idle_seconds)}s < grace {idle_grace_seconds}s; keeping chain up"
         )
+
+
+def sync_download_chain_front_end_hold(configuration, dry_run):
+    hold_unit = configuration.get("download_chain_hold_unit")
+    if not hold_unit:
+        return
+    chain_running = "unarr" in running_on_demand_services(
+        configuration["base_command"], configuration["on_demand_services"]
+    )
+    hold_download_chain_front_ends(hold_unit, chain_running, False, dry_run)
 
 
 def run_supervisor_tick(configuration, now_epoch, dry_run):

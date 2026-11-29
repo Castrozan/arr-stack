@@ -160,6 +160,7 @@ def test_apply_succeeds_even_when_container_restart_fails(tmp_path, monkeypatch)
 
     class FailedDockerRun:
         returncode = 1
+        stdout = ""
         stderr = "Error: No such container: arr-jellyseerr"
 
     monkeypatch.setattr(
@@ -170,3 +171,17 @@ def test_apply_succeeds_even_when_container_restart_fails(tmp_path, monkeypatch)
     )
     assert changed is True
     assert written_agents(settings_file)["email"]["enabled"] is True
+
+
+def test_restart_never_starts_a_sleeping_jellyseerr(monkeypatch):
+    commands = []
+
+    def run(command, capture_output, text):
+        commands.append(command[1])
+        running = "true" if commands.count("inspect") == 1 else "false"
+        return SimpleNamespace(returncode=0, stdout=f"{running}\n", stderr="")
+
+    monkeypatch.setattr(patcher.subprocess, "run", run)
+    patcher.restart_jellyseerr_best_effort("docker", "arr-jellyseerr")
+    patcher.restart_jellyseerr_best_effort("docker", "arr-jellyseerr")
+    assert commands == ["inspect", "restart", "inspect"]

@@ -39,15 +39,9 @@ let
     ${frontEndApplyScript} || true
   '';
   frontEndApplyCommand =
-    if mountGuardConfig.frontEndServices == [ ] then
-      "${pkgs.coreutils}/bin/true"
-    else
-      frontEndApplyScript;
+    if alwaysOnServices == [ ] then "${pkgs.coreutils}/bin/true" else frontEndApplyScript;
   driveGuardStartCommand =
-    if mountGuardConfig.frontEndServices == [ ] then
-      "${pkgs.coreutils}/bin/true"
-    else
-      driveGuardStartScript;
+    if alwaysOnServices == [ ] then "${pkgs.coreutils}/bin/true" else driveGuardStartScript;
   frontEndComposeGuardUnits = lib.optional (
     mountGuardConfig.dataDeviceUnit != ""
   ) "arr-stack-drive-guard.service";
@@ -103,6 +97,9 @@ in
             ARR_DISK_ALERT_EMAIL_RECIPIENT = diskGuardConfig.alertEmailRecipient;
             ARR_DISK_ALERT_APP_PASSWORD_FILE = diskGuardConfig.alertAppPasswordSecretFile;
             ARR_CHAIN_START_RECONCILER_UNITS = lib.concatStringsSep " " arrStackOnDemandSupervisorConfig.chainStartReconcilerUnits;
+            ARR_DOWNLOAD_CHAIN_HOLD_UNIT = lib.optionalString (
+              arrStackOnDemandSupervisorConfig.downloadChainHoldUnit != null
+            ) arrStackOnDemandSupervisorConfig.downloadChainHoldUnit;
             READMEABOOK_URL = readMeABookConfig.url;
             READMEABOOK_USERNAME = readMeABookConfig.username;
             READMEABOOK_PASSWORD_FILE = readMeABookConfig.passwordSecretFile;
@@ -141,7 +138,7 @@ in
               };
             };
 
-        arr-stack-front-ends-compose = lib.mkIf (mountGuardConfig.frontEndServices != [ ]) {
+        arr-stack-front-ends-compose = lib.mkIf (alwaysOnServices != [ ]) {
           description = "Apply the arr-stack always-on front ends after their Compose declaration is deployed";
           after = [
             "docker.service"

@@ -87,6 +87,19 @@ def start_chain_reconcilers(reconciler_units, dry_run):
         log(f"queueing reconcilers exited {completed.returncode}")
 
 
+def hold_download_chain_front_ends(hold_unit, chain_running, wait, dry_run):
+    if not hold_unit:
+        return
+    action = "start" if chain_running else "stop"
+    if dry_run:
+        log(f"[dry-run] would {action} {hold_unit}")
+        return
+    blocking = [] if wait else ["--no-block"]
+    completed = subprocess.run(["systemctl", action, *blocking, hold_unit], check=False)
+    if completed.returncode != 0:
+        log(f"{action} {hold_unit} exited {completed.returncode}")
+
+
 def stop_on_demand_services(base_command, on_demand_services, dry_run):
     if dry_run:
         log(f"[dry-run] would stop chain: {' '.join(on_demand_services)}")

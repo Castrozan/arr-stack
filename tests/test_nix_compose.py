@@ -126,8 +126,9 @@ def test_on_demand_front_end_publishes_only_its_loopback_backend_port():
 def test_on_demand_compose_services_never_restart_on_their_own():
     services = render(**ON_DEMAND_FRONT_END)["services"]
     assert services["flaresolverr"]["restart"] == "no"
-    assert services["flaresolverr"]["ports"] == (
-        render()["services"]["flaresolverr"]["ports"]
+    assert (
+        services["flaresolverr"]["ports"]
+        == (render()["services"]["flaresolverr"]["ports"])
     )
 
 
@@ -143,5 +144,24 @@ def test_on_demand_front_ends_start_without_serial_health_waits():
     assert services["suwayomi"]["depends_on"]["flaresolverr"]["condition"] == (
         "service_started"
     )
-    for name in ("suwayomi", "flaresolverr"):
+    for name in (
+        "suwayomi",
+        "flaresolverr",
+        "jellyfin",
+        "jellyseerr",
+        "audiobookshelf",
+        "readmeabook",
+    ):
         assert services[name]["healthcheck"]["start_interval"] == "1s"
+
+
+def test_on_demand_jellyfin_and_jellyseerr_leave_their_loopback_ports_to_the_listener():
+    always_on = render()["services"]
+    on_demand = render(
+        onDemandBackendPorts={"jellyfin": 28096, "jellyseerr": 25055},
+        onDemandComposeServices=["jellyfin", "jellyseerr"],
+    )["services"]
+    assert always_on["jellyfin"]["ports"][-1] == "127.0.0.1:8096:8096"
+    assert always_on["jellyseerr"]["ports"][-1] == "127.0.0.1:5055:5055"
+    assert on_demand["jellyfin"]["ports"] == ["127.0.0.1:28096:8096"]
+    assert on_demand["jellyseerr"]["ports"] == ["127.0.0.1:25055:5055"]

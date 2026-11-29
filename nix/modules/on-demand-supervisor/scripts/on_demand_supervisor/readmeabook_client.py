@@ -3,11 +3,15 @@ from http.client import HTTPException
 from dataclasses import dataclass
 from pathlib import Path
 
-from http_client import http_request
+from http_client import connection_refused, http_request
 from runtime_environment import log, parse_iso8601_to_epoch
 
 
 class ReadMeABookUnavailable(Exception):
+    pass
+
+
+class ReadMeABookAsleep(ReadMeABookUnavailable):
     pass
 
 
@@ -42,6 +46,8 @@ def _call(readmeabook, method, path, headers, body=None):
             method, f"{readmeabook['url']}{path}", headers, body=body
         )
     except OSError as error:
+        if connection_refused(error):
+            raise ReadMeABookAsleep(f"{path} refused the connection") from error
         raise ReadMeABookUnavailable(f"{path} unreachable: {error}") from error
     if status_code != 200:
         raise ReadMeABookUnavailable(f"{path} returned {status_code}")
@@ -86,6 +92,9 @@ def read_audiobook_demand(readmeabook, now_epoch, recent_window_seconds):
             _count_recent(active, "updatedAt", now_epoch, recent_window_seconds),
             _count_recent(awaiting, "createdAt", now_epoch, recent_window_seconds),
         )
+    except ReadMeABookAsleep:
+        log("readmeabook is asleep; no audiobook demand")
+        return NO_AUDIOBOOK_DEMAND
     except READMEABOOK_FAILURES as error:
         log(f"readmeabook demand unreadable ({error!r})")
         return UNREADABLE_AUDIOBOOK_DEMAND

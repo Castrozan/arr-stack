@@ -24,6 +24,86 @@ let
         default = [ ];
         description = "Case-insensitive nginx location regexes for this origin's authentication endpoints; only these paths carry the strict per-client-IP login rate limit, so media streaming stays unthrottled.";
       };
+
+      coldStart = lib.mkOption {
+        type = lib.types.nullOr (
+          lib.types.submodule {
+            options = {
+              displayName = lib.mkOption {
+                type = lib.types.str;
+                description = "Application name the waking-up page shows.";
+              };
+              readinessPath = lib.mkOption {
+                type = lib.types.str;
+                description = "Unauthenticated upstream path that answers 200 once the application serves requests.";
+              };
+            };
+          }
+        );
+        default = null;
+        description = "Set when the upstream is an on-demand listener that boots the application on first connection. A browser page load then probes the readiness path through that listener, which also wakes the application, and while the probe does not answer within ${toString coldStartProbeSeconds}s the browser gets a self-reloading waking-up page instead of a blank wait. Other requests, such as app API calls, wait on the listener as before.";
+      };
+    };
+  };
+
+  coldStartProbeSeconds = 2;
+  coldStartReadinessLocation = "/__arr-on-demand-ready";
+  coldStartPageName = "__arr-on-demand-starting.html";
+
+  coldStartPage =
+    coldStart:
+    pkgs.writeTextDir coldStartPageName ''
+      <!doctype html>
+      <html lang="en">
+      <head>
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width, initial-scale=1">
+      <meta http-equiv="refresh" content="${toString coldStartProbeSeconds}">
+      <title>${coldStart.displayName} is waking up</title>
+      <style>
+      :root { color-scheme: light dark; font-family: system-ui, sans-serif; }
+      body { min-height: 100vh; margin: 0; display: grid; place-items: center; text-align: center; }
+      .spinner { width: 2.5rem; height: 2.5rem; margin: 0 auto 1.5rem; border: 0.25rem solid currentColor; border-right-color: transparent; border-radius: 50%; animation: spin 0.9s linear infinite; opacity: 0.6; }
+      @keyframes spin { to { transform: rotate(1turn); } }
+      p { opacity: 0.7; }
+      </style>
+      </head>
+      <body>
+      <main>
+      <div class="spinner"></div>
+      <h1>${coldStart.displayName} is waking up</h1>
+      <p>It sleeps while nobody uses it and takes a few seconds to start. This page reloads by itself.</p>
+      </main>
+      </body>
+      </html>
+    '';
+
+  coldStartRootLocationConfig = ''
+    auth_request ${coldStartReadinessLocation};
+    error_page 500 =503 /${coldStartPageName};
+  '';
+
+  coldStartLocations = origin: {
+    "= ${coldStartReadinessLocation}" = {
+      proxyPass = "${origin.upstreamUrl}${origin.coldStart.readinessPath}";
+      extraConfig = ''
+        internal;
+        if ($arrMediaBrowserNavigation = 0) {
+          return 204;
+        }
+        proxy_pass_request_body off;
+        proxy_set_header Content-Length "";
+        proxy_connect_timeout ${toString coldStartProbeSeconds}s;
+        proxy_read_timeout ${toString coldStartProbeSeconds}s;
+      '';
+    };
+    "= /${coldStartPageName}" = {
+      root = coldStartPage origin.coldStart;
+      extraConfig = ''
+        internal;
+        add_header Cache-Control "no-store" always;
+        add_header Retry-After "${toString coldStartProbeSeconds}" always;
+      '';
     };
   };
 
@@ -71,9 +151,11 @@ let
           extraConfig = ''
             limit_conn arrMediaConnections ${toString arrMediaLoginRateLimitProxyConfig.maxConnectionsPerClient};
           ''
+          + lib.optionalString (origin.coldStart != null) coldStartRootLocationConfig
           + commonProxyExtraConfig;
         };
       }
+      // lib.optionalAttrs (origin.coldStart != null) (coldStartLocations origin)
       // lib.listToAttrs (map (makeLoginLocation origin.upstreamUrl) origin.loginLocationRegexes);
     };
   };
@@ -127,6 +209,10 @@ in
         }
         limit_req_zone $arrMediaRateLimitKey zone=arrMediaLogin:10m rate=${toString arrMediaLoginRateLimitProxyConfig.loginRequestsPerMinute}r/m;
         limit_conn_zone $arrMediaRateLimitKey zone=arrMediaConnections:10m;
+        map "$request_method:$http_accept" $arrMediaBrowserNavigation {
+          default 0;
+          "~*^GET:.*text/html" 1;
+        }
       '';
       virtualHosts = lib.listToAttrs (
         map makeOriginVirtualHost arrMediaLoginRateLimitProxyConfig.origins

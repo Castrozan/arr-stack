@@ -61,11 +61,17 @@
       description = "Units the supervisor starts without blocking after it wakes a stopped download chain and compose reports it healthy, so reconcilers that need the running apps and were skipped while the chain was down at boot or rebuild still apply. A unit still active from an earlier run, such as one with RemainAfterExit, is left as it is.";
     };
 
+    downloadChainHoldUnit = lib.mkOption {
+      type = lib.types.nullOr lib.types.str;
+      default = null;
+      description = "Unit that holds the on-demand front ends which import and announce downloads. The supervisor starts it and waits for it after waking the chain, starts it on any tick that finds the chain running, and stops it on any tick that leaves the chain down, so those front ends then sleep once their own listeners go idle. Null when no such front end runs on demand.";
+    };
+
     readMeABook = {
       url = lib.mkOption {
         type = lib.types.str;
         default = "";
-        description = "Host-reachable ReadMeABook base URL the supervisor reads audiobook demand from; ReadMeABook searches Prowlarr and downloads through qBittorrent itself, outside Jellyseerr and the Radarr/Sonarr queues.";
+        description = "ReadMeABook base URL the supervisor reads audiobook demand from; ReadMeABook searches Prowlarr and downloads through qBittorrent itself, outside Jellyseerr and the Radarr/Sonarr queues. When ReadMeABook runs on demand this is its loopback backend port, so polling never wakes it and a refused connection reads as no demand.";
       };
 
       username = lib.mkOption {
@@ -77,7 +83,7 @@
       passwordSecretFile = lib.mkOption {
         type = lib.types.str;
         default = "";
-        description = "Path to the agenix-decrypted ReadMeABook admin password. Empty disables the audiobook demand source. When set, an active audiobook request (pending, searching, downloading or processing) updated within recentPendingWindowSeconds keeps the chain up, and an awaiting-search request created within it wakes the chain. A wake while such a request waits, and every completed missing-item sweep, triggers ReadMeABook's missing-audiobook search, which otherwise only runs nightly. While ReadMeABook cannot be read, the supervisor defers the idle stop rather than cut off a download it cannot see.";
+        description = "Path to the agenix-decrypted ReadMeABook admin password. Empty disables the audiobook demand source. When set, an active audiobook request (pending, searching, downloading or processing) updated within recentPendingWindowSeconds keeps the chain up, and an awaiting-search request created within it wakes the chain. A wake while such a request waits, and every completed missing-item sweep, triggers ReadMeABook's missing-audiobook search, which otherwise only runs nightly. While a reachable ReadMeABook cannot be read, the supervisor defers the idle stop rather than cut off a download it cannot see.";
       };
     };
 
@@ -90,7 +96,7 @@
     jellyseerrUrl = lib.mkOption {
       type = lib.types.str;
       default = "http://127.0.0.1:5055";
-      description = "Loopback base URL of the always-on Jellyseerr the supervisor queries for actionable requests and drives retries against, using the API key read from its settings.json.";
+      description = "Loopback base URL of Jellyseerr the supervisor queries for actionable requests and drives retries against, using the API key read from its settings.json. When Jellyseerr runs on demand this is its backend port, so polling never wakes it; a refused connection means Jellyseerr sleeps and no request can be new.";
     };
 
     radarrPort = lib.mkOption {

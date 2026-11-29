@@ -172,6 +172,7 @@ services:
       interval: 30s
       timeout: 5s
       start_period: 120s
+      start_interval: 1s
       retries: 3
     logging:
       driver: json-file
@@ -209,6 +210,7 @@ services:
       interval: 30s
       timeout: 5s
       start_period: 60s
+      start_interval: 1s
       retries: 3
     logging:
       driver: json-file
@@ -331,6 +333,7 @@ services:
       interval: 30s
       timeout: 5s
       start_period: 60s
+      start_interval: 1s
       retries: 3
     logging:
       driver: json-file
@@ -371,6 +374,7 @@ services:
       interval: 30s
       timeout: 10s
       start_period: 120s
+      start_interval: 1s
       retries: 3
     logging:
       driver: json-file

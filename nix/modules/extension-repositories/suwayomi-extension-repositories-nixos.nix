@@ -11,14 +11,17 @@ let
       file = "";
       source = null;
     };
+  alwaysOnSuwayomiUnits = lib.optional (
+    !(settings.onDemandFrontEndUnits ? suwayomi)
+  ) "arr-stack-front-ends-compose.service";
   declarationDigest = if secret.source == null then "" else builtins.hashFile "sha256" secret.source;
 in
 {
   config = lib.mkIf (settings.enable && secret.file != "") {
     systemd.services.suwayomi-extension-repositories = {
       description = "Point Suwayomi at the declared extension repositories";
-      after = [ "arr-stack-front-ends-compose.service" ];
-      requires = [ "arr-stack-front-ends-compose.service" ];
+      after = alwaysOnSuwayomiUnits;
+      requires = alwaysOnSuwayomiUnits;
       wantedBy = [ "multi-user.target" ];
       restartTriggers = lib.optional (secret.source != null) secret.source;
       environment = {

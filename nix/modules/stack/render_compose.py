@@ -71,7 +71,7 @@ def render_compose(document, settings):
             service["ports"] = [
                 loopback_publication(on_demand_backend_ports[name], service["ports"][0])
             ]
-        if (
+        elif (
             name in ("jellyfin", "jellyseerr")
             and settings["bindAddress"] != "127.0.0.1"
         ):

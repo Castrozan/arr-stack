@@ -8,7 +8,7 @@ from runtime_environment import (
     read_jellyseerr_api_key,
     required_environment_value,
 )
-from supervisor_core import run_supervisor_tick
+from supervisor_core import run_supervisor_tick, sync_download_chain_front_end_hold
 
 
 def resolve_disk_guard_configuration():
@@ -99,12 +99,15 @@ def resolve_configuration():
         "chain_start_reconciler_units": os.environ.get(
             "ARR_CHAIN_START_RECONCILER_UNITS", ""
         ).split(),
+        "download_chain_hold_unit": os.environ.get("ARR_DOWNLOAD_CHAIN_HOLD_UNIT", ""),
     }
 
 
 def main():
     dry_run = "--dry-run" in sys.argv[1:]
-    run_supervisor_tick(resolve_configuration(), time.time(), dry_run)
+    configuration = resolve_configuration()
+    run_supervisor_tick(configuration, time.time(), dry_run)
+    sync_download_chain_front_end_hold(configuration, dry_run)
 
 
 if __name__ == "__main__":

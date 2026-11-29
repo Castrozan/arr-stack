@@ -88,6 +88,55 @@ let
         }
       ];
     }).config.systemd.services;
+  sleepingFrontEnds =
+    (system.extendModules {
+      modules = [
+        {
+          services.arrStack = {
+            keepChainAlwaysOn = false;
+            secrets = {
+              audiobookshelfPassword.file = "/run/secrets/audiobookshelfPassword";
+              readmeabookPassword.file = "/run/secrets/readmeabookPassword";
+            };
+            onDemandFrontEnds = {
+              jellyfin = {
+                composeServices = [ "jellyfin" ];
+                backendPort = 28096;
+              };
+              jellyseerr = {
+                composeServices = [ "jellyseerr" ];
+                backendPort = 25055;
+              };
+              audiobookshelf = {
+                composeServices = [ "audiobookshelf" ];
+                backendPort = 23378;
+              };
+              readmeabook = {
+                composeServices = [ "readmeabook" ];
+                backendPort = 23030;
+              };
+            };
+          };
+          custom.arrMediaLoginRateLimitProxy = {
+            enable = true;
+            origins = [
+              {
+                listenPort = 9401;
+                upstreamUrl = "http://192.0.2.10:8096";
+                coldStart = {
+                  displayName = "Jellyfin";
+                  readinessPath = "/health";
+                };
+              }
+            ];
+          };
+        }
+      ];
+    }).config;
+  sleepingServices = sleepingFrontEnds.systemd.services;
+  sleepingSupervisorEnvironment = sleepingServices.arr-stack-on-demand-supervisor.environment;
+  coldStartOrigin =
+    sleepingFrontEnds.services.nginx.virtualHosts.arr-media-ratelimit-origin-9401.locations;
   stremioContract = import ./modules/stremio/__tests__/stremio.nix {
     inherit (pkgs) lib;
     inherit configuration home stremioWebSettings;
@@ -128,6 +177,31 @@ in
     assert services.arr-stack-on-demand-supervisor.environment.READMEABOOK_PASSWORD_FILE == "";
     assert
       !(builtins.elem "arr-stack-front-ends-compose.service" idleChainServices.arr-download-cleanup.after);
+    assert !(sleepingServices ? arr-stack-front-ends-compose);
+    assert pkgs.lib.hasInfix "config/jellyseerr"
+      sleepingServices.arr-stack-on-demand-jellyseerr.preStart;
+    assert builtins.elem "arr-stack-on-demand-jellyfin.service"
+      sleepingServices.arr-stack-on-demand-jellyseerr.requires;
+    assert builtins.elem "arr-stack-on-demand-audiobookshelf.service"
+      sleepingServices.arr-stack-on-demand-readmeabook.requires;
+    assert
+      sleepingFrontEnds.systemd.targets.arr-stack-download-chain-front-ends.wants == [
+        "arr-stack-on-demand-audiobookshelf.service"
+        "arr-stack-on-demand-jellyfin.service"
+        "arr-stack-on-demand-jellyseerr.service"
+        "arr-stack-on-demand-readmeabook.service"
+      ];
+    assert
+      sleepingSupervisorEnvironment.ARR_DOWNLOAD_CHAIN_HOLD_UNIT
+      == "arr-stack-download-chain-front-ends.target";
+    assert services.arr-stack-on-demand-supervisor.environment.ARR_DOWNLOAD_CHAIN_HOLD_UNIT == "";
+    assert sleepingSupervisorEnvironment.JELLYSEERR_URL == "http://127.0.0.1:25055";
+    assert sleepingSupervisorEnvironment.READMEABOOK_URL == "http://127.0.0.1:23030";
+    assert pkgs.lib.hasSuffix "is-active --quiet arr-stack-on-demand-jellyfin.service"
+      sleepingServices.jellyfin-subtitle-extraction-warmer.serviceConfig.ExecCondition;
+    assert !(services.jellyfin-subtitle-extraction-warmer.serviceConfig ? ExecCondition);
+    assert pkgs.lib.hasInfix "auth_request /__arr-on-demand-ready;" coldStartOrigin."/".extraConfig;
+    assert coldStartOrigin."= /__arr-on-demand-ready".proxyPass == "http://192.0.2.10:8096/health";
     pkgs.runCommand "arr-stack-deployment-check" { nativeBuildInputs = [ pkgs.docker-compose ]; } ''
       docker-compose --file ${compose} --env-file ${environment} config --quiet
       test -f ${desiredState}/prowlarr/indexer.json

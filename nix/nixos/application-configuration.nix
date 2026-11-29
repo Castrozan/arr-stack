@@ -29,14 +29,25 @@ let
   onDemandComposeServices = lib.concatMap (frontEnd: frontEnd.composeServices) (
     lib.attrValues settings.onDemandFrontEnds
   );
+  supervisorReadUrl =
+    service: alwaysOnUrl:
+    if settings.onDemandFrontEnds ? ${service} then
+      "http://127.0.0.1:${toString settings.onDemandFrontEnds.${service}.backendPort}"
+    else
+      alwaysOnUrl;
 in
 {
   config = lib.mkIf settings.enable {
-    systemd.services = lib.mkIf (!settings.keepChainAlwaysOn) (
-      lib.genAttrs chainReconcilerUnits (_: {
-        serviceConfig.ExecCondition = "${downloadChainRunning}";
+    systemd.services = lib.mkMerge [
+      (lib.mkIf (!settings.keepChainAlwaysOn) (
+        lib.genAttrs chainReconcilerUnits (_: {
+          serviceConfig.ExecCondition = "${downloadChainRunning}";
+        })
+      ))
+      (lib.mkIf (settings.onDemandFrontEndUnits ? jellyfin) {
+        jellyfin-subtitle-extraction-warmer.serviceConfig.ExecCondition = "${pkgs.systemd}/bin/systemctl is-active --quiet ${settings.onDemandFrontEndUnits.jellyfin}";
       })
-    );
+    ];
     custom = {
       arrMediaTailscaleFunnel = {
         enable = true;
@@ -49,8 +60,9 @@ in
         chainStartReconcilerUnits = lib.optionals (!settings.keepChainAlwaysOn) (
           map (unit: "${unit}.service") chainReconcilerUnits
         );
+        jellyseerrUrl = supervisorReadUrl "jellyseerr" "http://127.0.0.1:5055";
         readMeABook = lib.mkIf audiobooksEnabled {
-          url = "http://${settings.bindAddress}:3030";
+          url = supervisorReadUrl "readmeabook" "http://${settings.bindAddress}:3030";
           username = settings.loginUsername;
           passwordSecretFile = secret "readmeabookPassword";
         };

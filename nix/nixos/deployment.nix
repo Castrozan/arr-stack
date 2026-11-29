@@ -12,6 +12,9 @@ let
     "jellyseerr-account-permission-provisioner"
     "jellyseerr-private-request-routing-provisioner"
   ];
+  jellyseerrRunnerService = lib.removeSuffix ".service" (
+    settings.onDemandFrontEndUnits.jellyseerr or "arr-stack-front-ends-compose.service"
+  );
   secretSources =
     names:
     lib.filter (source: source != null) (map (name: settings.secrets.${name}.source or null) names);
@@ -55,7 +58,7 @@ in
       (lib.mapAttrs (_: names: { restartTriggers = secretSources names; }) credentialTriggers)
       {
         docker.unitConfig.RequiresMountsFor = [ "${settings.directory}/data" ];
-        arr-stack-front-ends-compose = {
+        ${jellyseerrRunnerService} = {
           preStart = "${pkgs.coreutils}/bin/chown -R ${toString settings.userId}:${toString settings.groupId} -- ${lib.escapeShellArg "${settings.directory}/config/jellyseerr"}";
           restartTriggers = [ ../../images/jellyseerr ];
         };
