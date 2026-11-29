@@ -11,6 +11,12 @@ let
   streamCacheDirectory = "${directory}/data/stremio-cache";
   streamingUnit = configuration.systemd.services.stremio-streaming-server;
   cometUnit = configuration.systemd.services.stremio-comet;
+  readinessGateMatches =
+    healthUrl: unit:
+    unit.serviceConfig.Type == "exec"
+    && unit.serviceConfig.Restart == "on-failure"
+    && unit.serviceConfig.TimeoutStartSec == "330s"
+    && lib.hasSuffix " ${healthUrl}" unit.serviceConfig.ExecStartPost;
   firewall = configuration.networking.firewall;
   gatewaySource = builtins.readFile ../scripts/stremio_gateway/prowlarr_stream_provider.py;
   cometAdapterSource = builtins.readFile ../scripts/stremio_gateway/comet_stream_adapter.py;
@@ -131,4 +137,8 @@ assert lib.assertMsg
     && !(builtins.elem "docker0" firewall.trustedInterfaces)
   )
   "the streaming container must reach its tailnet-published server and TorBox gateway ports for media probing without opening them on other host interfaces or trusting the entire Docker bridge";
+assert lib.assertMsg (
+  readinessGateMatches "http://127.0.0.1:43224/health" cometUnit
+  && readinessGateMatches "http://127.0.0.1:21470/" streamingUnit
+) "Stremio backends must report started only after their loopback health endpoint answers";
 true
