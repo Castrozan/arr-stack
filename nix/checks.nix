@@ -1,13 +1,23 @@
 {
   pkgs,
   stackModule,
+  stremioSystemModule,
+  stremioHomeModule,
   nixosSystem,
 }:
 let
+  stremioWebSettings = {
+    bindAddress = "192.0.2.10";
+    publicWebUrl = "https://stream.example.test";
+    prowlarrConfigFile = "/home/media/arr-stack/config/prowlarr/config.xml";
+    torboxApiKeyFile = "/run/secrets/torbox-api-key";
+    torboxApiKeyEncryptedSource = "/encrypted/torbox-api-key.age";
+  };
   system = nixosSystem {
     system = pkgs.stdenv.hostPlatform.system;
     modules = [
       stackModule
+      stremioSystemModule
       {
         system.stateVersion = "25.11";
         users.users.media = {
@@ -18,11 +28,16 @@ let
         };
         home-manager.useGlobalPkgs = true;
         hardware.nvidia-container-toolkit.enable = true;
-        home-manager.users.media.home.stateVersion = "25.11";
+        home-manager.users.media = {
+          imports = [ stremioHomeModule ];
+          home.stateVersion = "25.11";
+          services.stremioWeb = stremioWebSettings;
+        };
         services.arrStack = {
           enable = true;
           user = "media";
-          bindAddress = "192.0.2.10";
+          bindAddress = stremioWebSettings.bindAddress;
+          containerCgroupParent = "test-containers.slice";
           onDemandFrontEnds.suwayomi = {
             composeServices = [
               "flaresolverr"
@@ -73,10 +88,15 @@ let
         }
       ];
     }).config.systemd.services;
+  stremioContract = import ./modules/stremio/__tests__/stremio.nix {
+    inherit (pkgs) lib;
+    inherit configuration home stremioWebSettings;
+  };
   idleSupervisorEnvironment = idleChainServices.arr-stack-on-demand-supervisor.environment;
 in
 {
   deployment =
+    assert stremioContract;
     assert configuration.systemd.services.arr-download-cleanup.serviceConfig.User == "media";
     assert configuration.custom.arrStackOnDemandSupervisor.keepChainAlwaysOn;
     assert configuration.hardware.nvidia-container-toolkit.enable;

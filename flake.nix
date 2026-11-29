@@ -18,6 +18,13 @@
           ./nix/nixos
         ];
       };
+      nixosModules.stremio = {
+        imports = [
+          ./nix/modules/stremio/stremio-streaming-server-nixos.nix
+          ./nix/modules/stremio/stremio-comet-nixos.nix
+        ];
+      };
+      homeManagerModules.stremio = ./nix/modules/stremio/stremio-home-manager.nix;
       homeManagerModules.default = ./nix/modules/stack/arr-stack-home-manager.nix;
       checks = nixpkgs.lib.genAttrs [ "x86_64-linux" "aarch64-linux" ] (
         system:
@@ -25,6 +32,8 @@
           pkgs = nixpkgs.legacyPackages.${system};
           inherit (nixpkgs.lib) nixosSystem;
           stackModule = self.nixosModules.default;
+          stremioSystemModule = self.nixosModules.stremio;
+          stremioHomeModule = self.homeManagerModules.stremio;
         }
       );
     };
