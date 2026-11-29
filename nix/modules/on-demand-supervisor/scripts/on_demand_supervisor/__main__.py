@@ -80,6 +80,9 @@ def resolve_configuration():
         "missing_search_state_file": required_environment_value(
             "ARR_MISSING_SEARCH_STATE_FILE"
         ),
+        "missing_search_wake_state_file": required_environment_value(
+            "ARR_MISSING_SEARCH_WAKE_STATE_FILE"
+        ),
         "missing_search_interval_seconds": int(
             required_environment_value("ARR_MISSING_SEARCH_INTERVAL_SECONDS")
         ),

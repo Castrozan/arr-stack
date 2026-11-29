@@ -61,8 +61,19 @@ let
   onDemandServices = configuration.custom.arrStackOnDemandSupervisor.onDemandServices;
   idleChainServices =
     (system.extendModules {
-      modules = [ { services.arrStack.keepChainAlwaysOn = false; } ];
+      modules = [
+        {
+          services.arrStack = {
+            keepChainAlwaysOn = false;
+            secrets = {
+              audiobookshelfPassword.file = "/run/secrets/audiobookshelfPassword";
+              readmeabookPassword.file = "/run/secrets/readmeabookPassword";
+            };
+          };
+        }
+      ];
     }).config.systemd.services;
+  idleSupervisorEnvironment = idleChainServices.arr-stack-on-demand-supervisor.environment;
 in
 {
   deployment =
@@ -88,9 +99,13 @@ in
     assert !(services.arr-config-provisioner.serviceConfig ? ExecCondition);
     assert services.arr-stack-on-demand-supervisor.environment.ARR_CHAIN_START_RECONCILER_UNITS == "";
     assert idleChainServices.arr-config-provisioner.serviceConfig ? ExecCondition;
+    assert idleChainServices.arr-audiobook-provisioner.serviceConfig ? ExecCondition;
     assert
-      idleChainServices.arr-stack-on-demand-supervisor.environment.ARR_CHAIN_START_RECONCILER_UNITS
-      == "arr-config-provisioner.service";
+      idleSupervisorEnvironment.ARR_CHAIN_START_RECONCILER_UNITS
+      == "arr-config-provisioner.service arr-audiobook-provisioner.service";
+    assert idleSupervisorEnvironment.READMEABOOK_URL == "http://192.0.2.10:3030";
+    assert idleSupervisorEnvironment.READMEABOOK_PASSWORD_FILE == "/run/secrets/readmeabookPassword";
+    assert services.arr-stack-on-demand-supervisor.environment.READMEABOOK_PASSWORD_FILE == "";
     assert
       !(builtins.elem "arr-stack-front-ends-compose.service" idleChainServices.arr-download-cleanup.after);
     pkgs.runCommand "arr-stack-deployment-check" { nativeBuildInputs = [ pkgs.docker-compose ]; } ''

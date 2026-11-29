@@ -200,6 +200,9 @@ def run_supervisor_tick(configuration, now_epoch, dry_run):
         ),
     ]
     maybe_run_missing_search_sweep(configuration, now_epoch, dry_run)
+    if not audiobook_demand.readable:
+        log("audiobook demand unreadable; deferring the idle stop")
+        return
     stop_chain_when_idle_past_grace(
         base_command,
         on_demand_services,

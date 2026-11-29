@@ -1,7 +1,13 @@
+import subprocess
+
 import download_chain_control
 import supervisor_core
 from missing_search import schedule
-from readmeabook_client import NO_AUDIOBOOK_DEMAND, AudiobookDemand
+from readmeabook_client import (
+    NO_AUDIOBOOK_DEMAND,
+    UNREADABLE_AUDIOBOOK_DEMAND,
+    AudiobookDemand,
+)
 
 RECONCILERS = ["arr-config-provisioner.service", "arr-audiobook-provisioner.service"]
 CONFIGURATION = {
@@ -18,6 +24,7 @@ CONFIGURATION = {
     "idle_grace_seconds": 1200,
     "missing_search_state_file": "/missing-sweep-epoch",
     "missing_search_interval_seconds": 21600,
+    "missing_search_wake_state_file": "/missing-sweep-wake-epoch",
     "keep_chain_always_on": False,
     "disk_guard": None,
     "readmeabook": {"url": "http://readmeabook"},
@@ -42,7 +49,9 @@ def patch_tick(monkeypatch, running_services, audiobook_demand):
         supervisor_core, "read_audiobook_demand", lambda *args: audiobook_demand
     )
     monkeypatch.setattr(
-        supervisor_core, "write_last_active_epoch", lambda path, now: None
+        supervisor_core,
+        "write_last_active_epoch",
+        lambda path, now: events.append(("hold", path)),
     )
     monkeypatch.setattr(schedule, "write_last_active_epoch", lambda path, now: None)
     for module in (supervisor_core, schedule):
@@ -81,6 +90,7 @@ def test_new_audiobook_request_wakes_the_chain_reconciles_and_searches(monkeypat
     supervisor_core.run_supervisor_tick(CONFIGURATION, 1000.0, False)
     assert events == [
         ("start", ["unarr", "prowlarr"]),
+        ("hold", "/state"),
         ("reconcile", RECONCILERS),
         ("audiobook-search", None),
     ]
@@ -88,6 +98,12 @@ def test_new_audiobook_request_wakes_the_chain_reconciles_and_searches(monkeypat
 
 def test_running_audiobook_download_holds_the_chain_without_restarting(monkeypatch):
     events = patch_tick(monkeypatch, {"unarr", "prowlarr"}, AudiobookDemand(1, 0))
+    supervisor_core.run_supervisor_tick(CONFIGURATION, 1000.0, False)
+    assert events == [("hold", "/state")]
+
+
+def test_unreadable_audiobook_demand_defers_the_idle_stop(monkeypatch):
+    events = patch_tick(monkeypatch, {"unarr"}, UNREADABLE_AUDIOBOOK_DEMAND)
     supervisor_core.run_supervisor_tick(CONFIGURATION, 1000.0, False)
     assert events == []
 
@@ -108,11 +124,13 @@ def test_idle_chain_without_demand_stays_down(monkeypatch):
 
 def test_chain_start_waits_for_health_and_reconcilers_never_block(monkeypatch):
     commands = []
-    monkeypatch.setattr(
-        download_chain_control.subprocess,
-        "run",
-        lambda command, check: commands.append(command),
-    )
+
+    def run(command, check):
+        assert check is False
+        commands.append(command)
+        return subprocess.CompletedProcess(command, 1)
+
+    monkeypatch.setattr(download_chain_control.subprocess, "run", run)
     download_chain_control.start_on_demand_services(["compose"], ["unarr"], False)
     download_chain_control.start_chain_reconcilers(RECONCILERS, False)
     download_chain_control.start_chain_reconcilers([], False)

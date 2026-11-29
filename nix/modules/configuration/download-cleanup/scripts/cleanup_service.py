@@ -62,7 +62,9 @@ def main():
         try:
             bootstrap(ledger, media_clients, torrents, filesystem)
         except ConnectionRefusedError:
-            logging.info("Download chain is stopped; webhooks record it once it starts")
+            logging.info(
+                "Download chain is stopped; skipping bootstrap, webhooks record new downloads"
+            )
         return
     jellyfin = JellyfinClient(
         "http://127.0.0.1:8096",

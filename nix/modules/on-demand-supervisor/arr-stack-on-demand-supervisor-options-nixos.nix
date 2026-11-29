@@ -58,7 +58,7 @@
     chainStartReconcilerUnits = lib.mkOption {
       type = lib.types.listOf lib.types.str;
       default = [ ];
-      description = "Units the supervisor starts without blocking once a stopped download chain it woke is healthy, so config reconcilers that need the running apps, skipped while the chain was down at boot or rebuild, apply their desired state on every wake.";
+      description = "Units the supervisor starts without blocking after it wakes a stopped download chain and compose reports it healthy, so reconcilers that need the running apps and were skipped while the chain was down at boot or rebuild still apply. A unit still active from an earlier run, such as one with RemainAfterExit, is left as it is.";
     };
 
     readMeABook = {
@@ -77,7 +77,7 @@
       passwordSecretFile = lib.mkOption {
         type = lib.types.str;
         default = "";
-        description = "Path to the agenix-decrypted ReadMeABook admin password. Empty disables the audiobook demand source. When set, an active audiobook request (pending, searching, downloading or processing) keeps the chain up, an awaiting-search request younger than recentPendingWindowSeconds wakes it, and every wake for one and every missing-item sweep triggers ReadMeABook's missing-audiobook search, which otherwise only runs nightly.";
+        description = "Path to the agenix-decrypted ReadMeABook admin password. Empty disables the audiobook demand source. When set, an active audiobook request (pending, searching, downloading or processing) updated within recentPendingWindowSeconds keeps the chain up, and an awaiting-search request created within it wakes the chain. A wake while such a request waits, and every completed missing-item sweep, triggers ReadMeABook's missing-audiobook search, which otherwise only runs nightly. While ReadMeABook cannot be read, the supervisor defers the idle stop rather than cut off a download it cannot see.";
       };
     };
 

@@ -16,12 +16,13 @@ CONFIGURATION = {
     "sonarr_config_file": "/sonarr.xml",
     "missing_search_state_file": "/missing-sweep-epoch",
     "missing_search_interval_seconds": 21600,
+    "missing_search_wake_state_file": "/missing-sweep-wake-epoch",
+    "state_file_path": "/state",
 }
 TICK_CONFIGURATION = {
     **CONFIGURATION,
     "base_command": ["compose"],
     "on_demand_services": ["unarr"],
-    "state_file_path": "/state",
     "jellyseerr_url": "http://jellyseerr",
     "jellyseerr_api_key": "key",
     "recent_pending_window_seconds": 21600,
@@ -81,7 +82,7 @@ def test_sweep_runs_and_stamps_when_interval_elapsed_and_indexers_active(monkeyp
     sweep_calls, stamped_epochs = patch_common(monkeypatch, 1000.0, True)
     schedule.maybe_run_missing_search_sweep(CONFIGURATION, 1000.0 + 30000, False)
     assert sweep_calls == [True]
-    assert stamped_epochs == [1000.0 + 30000]
+    assert stamped_epochs == [1000.0 + 30000, 1000.0 + 30000]
 
 
 def test_sweep_runs_without_stamping_when_all_indexers_deferred(monkeypatch):
@@ -125,7 +126,10 @@ def test_stopped_chain_wakes_for_a_due_sweep_and_holds_through_the_grace(monkeyp
     )
     supervisor_core.run_supervisor_tick(TICK_CONFIGURATION, 1000.0 + 21600, False)
     assert started_services == [(["compose"], ["unarr"])]
-    assert stamped_files == [("/state", 1000.0 + 21600)]
+    assert stamped_files == [
+        ("/state", 1000.0 + 21600),
+        ("/missing-sweep-wake-epoch", 1000.0 + 21600),
+    ]
 
 
 def test_stopped_chain_stays_down_until_the_sweep_is_due(monkeypatch):
@@ -140,3 +144,36 @@ def test_stopped_chain_stays_down_until_the_sweep_is_due(monkeypatch):
         TICK_CONFIGURATION, ["unarr"], 1000.0 + 21599, False
     )
     assert started_services == []
+
+
+def test_unproductive_sweep_wake_waits_a_full_interval_before_waking_again(
+    monkeypatch,
+):
+    started_services = []
+    stamps = {"/missing-sweep-epoch": None, "/missing-sweep-wake-epoch": 1000.0}
+    monkeypatch.setattr(schedule, "read_last_active_epoch", stamps.get)
+    monkeypatch.setattr(
+        schedule,
+        "start_on_demand_services",
+        lambda base, services, dry_run: started_services.append(services),
+    )
+    monkeypatch.setattr(schedule, "write_last_active_epoch", lambda path, now: None)
+    assert not schedule.wake_chain_if_sweep_due(
+        TICK_CONFIGURATION, ["unarr"], 1000.0 + 21599, False
+    )
+    assert schedule.wake_chain_if_sweep_due(
+        TICK_CONFIGURATION, ["unarr"], 1000.0 + 21600, False
+    )
+    assert started_services == [["unarr"]]
+
+
+def test_completed_sweep_rearms_the_idle_grace(monkeypatch):
+    stamped_files = []
+    patch_common(monkeypatch, None, True)
+    monkeypatch.setattr(
+        schedule,
+        "write_last_active_epoch",
+        lambda path, now: stamped_files.append(path),
+    )
+    schedule.maybe_run_missing_search_sweep(CONFIGURATION, 5000.0, False)
+    assert stamped_files == ["/missing-sweep-epoch", "/state"]

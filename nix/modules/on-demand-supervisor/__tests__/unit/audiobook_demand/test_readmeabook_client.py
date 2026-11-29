@@ -35,30 +35,36 @@ def route_requests(monkeypatch, responses, calls):
 LOGIN = {("POST", "/api/auth/local/login"): (200, {"accessToken": "jwt"})}
 
 
-def test_active_requests_and_young_awaiting_searches_count_as_demand(
+def request_listing(**requests_by_status):
+    return {
+        ("GET", f"/api/requests?status={status}&take=100"): (
+            200,
+            {"requests": requests},
+        )
+        for status, requests in requests_by_status.items()
+    }
+
+
+def test_recently_updated_active_and_young_awaiting_requests_count_as_demand(
     tmp_path, monkeypatch
 ):
     calls = []
+    inside_window = iso_timestamp(NOW_EPOCH - RECENT_WINDOW_SECONDS)
+    outside_window = iso_timestamp(NOW_EPOCH - RECENT_WINDOW_SECONDS - 1)
     route_requests(
         monkeypatch,
         {
             **LOGIN,
-            ("GET", "/api/requests?status=active&take=1"): (
-                200,
-                {"requests": [], "counts": {"active": 2}},
-            ),
-            ("GET", "/api/requests?status=awaiting_search&take=100"): (
-                200,
-                {
-                    "requests": [
-                        {"createdAt": iso_timestamp(NOW_EPOCH - RECENT_WINDOW_SECONDS)},
-                        {
-                            "createdAt": iso_timestamp(
-                                NOW_EPOCH - RECENT_WINDOW_SECONDS - 1
-                            )
-                        },
-                    ]
-                },
+            **request_listing(
+                active=[
+                    {"updatedAt": inside_window},
+                    {"updatedAt": inside_window},
+                    {"updatedAt": outside_window},
+                ],
+                awaiting_search=[
+                    {"createdAt": inside_window},
+                    {"createdAt": outside_window},
+                ],
             ),
         },
         calls,
@@ -72,18 +78,15 @@ def test_active_requests_and_young_awaiting_searches_count_as_demand(
     assert calls[1][2] == {"Authorization": "Bearer jwt"}
 
 
-def test_only_stale_awaiting_searches_do_not_want_the_chain(tmp_path, monkeypatch):
+def test_stalled_and_stale_requests_do_not_want_the_chain(tmp_path, monkeypatch):
+    long_ago = iso_timestamp(NOW_EPOCH - 86400 * 20)
     route_requests(
         monkeypatch,
         {
             **LOGIN,
-            ("GET", "/api/requests?status=active&take=1"): (
-                200,
-                {"requests": [], "counts": {"active": 0}},
-            ),
-            ("GET", "/api/requests?status=awaiting_search&take=100"): (
-                200,
-                {"requests": [{"createdAt": iso_timestamp(NOW_EPOCH - 86400 * 20)}]},
+            **request_listing(
+                active=[{"updatedAt": long_ago}],
+                awaiting_search=[{"createdAt": long_ago}],
             ),
         },
         [],
@@ -91,26 +94,33 @@ def test_only_stale_awaiting_searches_do_not_want_the_chain(tmp_path, monkeypatc
     demand = readmeabook_client.read_audiobook_demand(
         readmeabook_endpoint(tmp_path), NOW_EPOCH, RECENT_WINDOW_SECONDS
     )
-    assert not demand.wants_chain
+    assert demand == readmeabook_client.NO_AUDIOBOOK_DEMAND
 
 
-def test_unreachable_or_rejecting_readmeabook_counts_no_demand(tmp_path, monkeypatch):
+def test_unreachable_rejecting_or_malformed_readmeabook_reads_as_unreadable(
+    tmp_path, monkeypatch
+):
     def refuse(*args, **kwargs):
         raise URLError(ConnectionRefusedError())
 
-    monkeypatch.setattr(readmeabook_client, "http_request", refuse)
     endpoint = readmeabook_endpoint(tmp_path)
-    assert (
-        readmeabook_client.read_audiobook_demand(endpoint, NOW_EPOCH, 1)
-        == readmeabook_client.NO_AUDIOBOOK_DEMAND
-    )
+    monkeypatch.setattr(readmeabook_client, "http_request", refuse)
+    outcomes = [readmeabook_client.read_audiobook_demand(endpoint, NOW_EPOCH, 1)]
     route_requests(
         monkeypatch, {("POST", "/api/auth/local/login"): (401, {"error": "no"})}, []
     )
-    assert (
-        readmeabook_client.read_audiobook_demand(endpoint, NOW_EPOCH, 1)
-        == readmeabook_client.NO_AUDIOBOOK_DEMAND
+    outcomes.append(readmeabook_client.read_audiobook_demand(endpoint, NOW_EPOCH, 1))
+    route_requests(
+        monkeypatch,
+        {
+            **LOGIN,
+            **request_listing(active=[{"updatedAt": None}], awaiting_search=[]),
+        },
+        [],
     )
+    outcomes.append(readmeabook_client.read_audiobook_demand(endpoint, NOW_EPOCH, 1))
+    assert outcomes == [readmeabook_client.UNREADABLE_AUDIOBOOK_DEMAND] * 3
+    assert not any(outcome.wants_chain for outcome in outcomes)
 
 
 def test_unconfigured_readmeabook_is_never_queried(monkeypatch):

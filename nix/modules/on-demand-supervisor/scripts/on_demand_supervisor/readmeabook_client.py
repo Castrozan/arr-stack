@@ -1,4 +1,5 @@
 import json
+from http.client import HTTPException
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -14,6 +15,7 @@ class ReadMeABookUnavailable(Exception):
 class AudiobookDemand:
     active_request_count: int
     recent_awaiting_search_count: int
+    readable: bool = True
 
     @property
     def wants_chain(self):
@@ -21,7 +23,17 @@ class AudiobookDemand:
 
 
 NO_AUDIOBOOK_DEMAND = AudiobookDemand(0, 0)
+UNREADABLE_AUDIOBOOK_DEMAND = AudiobookDemand(0, 0, readable=False)
 RETRY_MISSING_AUDIOBOOKS_JOB_TYPE = "retry_missing_torrents"
+READMEABOOK_FAILURES = (
+    ReadMeABookUnavailable,
+    OSError,
+    HTTPException,
+    KeyError,
+    ValueError,
+    TypeError,
+    AttributeError,
+)
 
 
 def _call(readmeabook, method, path, headers, body=None):
@@ -48,13 +60,19 @@ def _authorized_headers(readmeabook):
     return {"Authorization": f"Bearer {login['accessToken']}"}
 
 
-def _count_recent(requests, now_epoch, recent_window_seconds):
+def _count_recent(requests, timestamp_field, now_epoch, recent_window_seconds):
     return sum(
         1
         for request in requests
-        if now_epoch - parse_iso8601_to_epoch(request["createdAt"])
+        if now_epoch - parse_iso8601_to_epoch(request[timestamp_field])
         <= recent_window_seconds
     )
+
+
+def _list_requests(readmeabook, headers, status):
+    return _call(
+        readmeabook, "GET", f"/api/requests?status={status}&take=100", headers
+    )["requests"]
 
 
 def read_audiobook_demand(readmeabook, now_epoch, recent_window_seconds):
@@ -62,19 +80,15 @@ def read_audiobook_demand(readmeabook, now_epoch, recent_window_seconds):
         return NO_AUDIOBOOK_DEMAND
     try:
         headers = _authorized_headers(readmeabook)
-        active = _call(
-            readmeabook, "GET", "/api/requests?status=active&take=1", headers
-        )
-        awaiting = _call(
-            readmeabook, "GET", "/api/requests?status=awaiting_search&take=100", headers
-        )
+        active = _list_requests(readmeabook, headers, "active")
+        awaiting = _list_requests(readmeabook, headers, "awaiting_search")
         return AudiobookDemand(
-            active["counts"]["active"],
-            _count_recent(awaiting["requests"], now_epoch, recent_window_seconds),
+            _count_recent(active, "updatedAt", now_epoch, recent_window_seconds),
+            _count_recent(awaiting, "createdAt", now_epoch, recent_window_seconds),
         )
-    except (ReadMeABookUnavailable, OSError, KeyError, ValueError) as error:
-        log(f"readmeabook demand unavailable ({error}); counting none")
-        return NO_AUDIOBOOK_DEMAND
+    except READMEABOOK_FAILURES as error:
+        log(f"readmeabook demand unreadable ({error!r})")
+        return UNREADABLE_AUDIOBOOK_DEMAND
 
 
 def trigger_missing_audiobook_search(readmeabook, dry_run):
@@ -93,11 +107,5 @@ def trigger_missing_audiobook_search(readmeabook, dry_run):
         )
         _call(readmeabook, "POST", f"/api/admin/jobs/{job_id}/trigger", headers)
         log("triggered the readmeabook missing-audiobook search")
-    except (
-        ReadMeABookUnavailable,
-        OSError,
-        KeyError,
-        ValueError,
-        StopIteration,
-    ) as error:
+    except (*READMEABOOK_FAILURES, StopIteration) as error:
         log(f"readmeabook missing-audiobook search not triggered ({error!r})")

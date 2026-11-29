@@ -61,12 +61,16 @@ def start_on_demand_services(base_command, on_demand_services, dry_run):
     if dry_run:
         log(f"[dry-run] would start chain: {' '.join(on_demand_services)}")
         return
-    subprocess.run(
+    completed = subprocess.run(
         base_command
         + ["up", "--detach", "--wait", "--wait-timeout", CHAIN_HEALTHY_TIMEOUT_SECONDS]
         + on_demand_services,
-        check=True,
+        check=False,
     )
+    if completed.returncode != 0:
+        log(
+            f"chain start exited {completed.returncode} before every service was healthy"
+        )
 
 
 def start_chain_reconcilers(reconciler_units, dry_run):
@@ -76,7 +80,11 @@ def start_chain_reconcilers(reconciler_units, dry_run):
         log(f"[dry-run] would start reconcilers: {' '.join(reconciler_units)}")
         return
     log(f"chain started; running reconcilers {' '.join(reconciler_units)}")
-    subprocess.run(["systemctl", "start", "--no-block"] + reconciler_units, check=True)
+    completed = subprocess.run(
+        ["systemctl", "start", "--no-block"] + reconciler_units, check=False
+    )
+    if completed.returncode != 0:
+        log(f"queueing reconcilers exited {completed.returncode}")
 
 
 def stop_on_demand_services(base_command, on_demand_services, dry_run):
