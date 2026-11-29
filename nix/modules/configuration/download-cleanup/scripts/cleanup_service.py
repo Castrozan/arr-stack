@@ -59,7 +59,10 @@ def main():
     torrents = TorrentClient(f"http://{bind_address}:8080", "admin", password)
     filesystem = Filesystem(stack_home / "data")
     if sys.argv[1:] == ["bootstrap"]:
-        bootstrap(ledger, media_clients, torrents, filesystem)
+        try:
+            bootstrap(ledger, media_clients, torrents, filesystem)
+        except ConnectionRefusedError:
+            logging.info("Download chain is stopped; webhooks record it once it starts")
         return
     jellyfin = JellyfinClient(
         "http://127.0.0.1:8096",

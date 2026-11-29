@@ -123,3 +123,27 @@ def test_media_api_keys_come_from_the_unarr_configuration(tmp_path):
     assert cleanup_service.api_key(tmp_path, "sonarr") == "a" * 32
     assert cleanup_service.api_key(tmp_path, "radarr") == "b" * 32
     assert cleanup_service.api_key(tmp_path, "prowlarr") == "c" * 32
+
+
+def test_bootstrap_waits_quietly_while_the_download_chain_is_stopped(
+    tmp_path, monkeypatch
+):
+    for directory in ("unarr/sonarr", "unarr/radarr"):
+        configuration = tmp_path / "config" / directory / "config.xml"
+        configuration.parent.mkdir(parents=True)
+        configuration.write_text(f"<Config><ApiKey>{'a' * 32}</ApiKey></Config>")
+    (tmp_path / ".env").write_text("ARR_BIND_ADDR=127.0.0.1\n")
+    credentials = tmp_path / "credentials"
+    credentials.mkdir()
+    (credentials / "qbittorrent-password").write_text("password\n")
+    monkeypatch.setenv("ARR_CLEANUP_STACK_HOME", str(tmp_path))
+    monkeypatch.setenv("CREDENTIALS_DIRECTORY", str(credentials))
+    monkeypatch.setenv("STATE_DIRECTORY", str(tmp_path))
+    monkeypatch.setattr("sys.argv", ["cleanup_service", "bootstrap"])
+    cleanup_service = load_cleanup_service()
+    stopped_chain = Mock(side_effect=ConnectionRefusedError)
+    monkeypatch.setattr(cleanup_service, "bootstrap", stopped_chain)
+
+    cleanup_service.main()
+
+    stopped_chain.assert_called_once()
