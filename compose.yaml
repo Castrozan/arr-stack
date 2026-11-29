@@ -220,7 +220,7 @@ services:
         condition: service_completed_successfully
   suwayomi:
     mem_limit: 3g
-    image: ghcr.io/suwayomi/suwayomi-server:v2.3.2243-preview@sha256:2b95476844614748285ecba0deef97cb8eabd17c6ccb58d136f829ec20b8040f
+    image: ghcr.io/suwayomi/suwayomi-server:v2.4.2512-preview@sha256:27dd1b51c0497b8ed4ed7c22f8564483990ce04b376cacb73eab419e80022b75
     restart: unless-stopped
     user: ${PUID:-1000}:${PGID:-1000}
     security_opt:
