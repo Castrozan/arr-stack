@@ -5,7 +5,10 @@ import jellyseerr_client
 from import_alerts import maybe_alert_blocked_imports
 from import_repair.maintenance import maintain_blocked_imports
 from import_repair.repair import maybe_repair_if_unblocked
-from missing_search_sweep import run_missing_search_sweep
+from missing_search.schedule import (
+    maybe_run_missing_search_sweep,
+    wake_chain_if_sweep_due,
+)
 from mount_health_guard import enforce_data_mount_guard
 from runtime_environment import log, read_arr_api_key_from_config_xml
 from download_chain_control import (
@@ -23,27 +26,6 @@ def held_down_services_from_disk_guard(configuration, base_command, now_epoch, d
     if not disk_guard:
         return []
     return enforce_disk_space_guard(disk_guard, base_command, now_epoch, dry_run)
-
-
-def maybe_run_missing_search_sweep(configuration, now_epoch, dry_run):
-    state_file_path = configuration["missing_search_state_file"]
-    interval_seconds = configuration["missing_search_interval_seconds"]
-    last_sweep_epoch = read_last_active_epoch(state_file_path)
-    if last_sweep_epoch is not None and now_epoch - last_sweep_epoch < interval_seconds:
-        return
-    radarr_endpoint = (
-        configuration["radarr_url"],
-        read_arr_api_key_from_config_xml(configuration["radarr_config_file"]),
-    )
-    sonarr_endpoint = (
-        configuration["sonarr_url"],
-        read_arr_api_key_from_config_xml(configuration["sonarr_config_file"]),
-    )
-    swept = run_missing_search_sweep(
-        radarr_endpoint, sonarr_endpoint, now_epoch, dry_run
-    )
-    if swept:
-        write_last_active_epoch(state_file_path, now_epoch)
 
 
 def keep_chain_up_for_actionable_requests(
@@ -173,7 +155,7 @@ def run_supervisor_tick(configuration, now_epoch, dry_run):
         return
 
     if not unarr_running:
-        log("no actionable requests and chain is down; nothing to do")
+        wake_chain_if_sweep_due(configuration, effective_services, now_epoch, dry_run)
         return
 
     maybe_alert_blocked_imports(configuration, now_epoch, dry_run)

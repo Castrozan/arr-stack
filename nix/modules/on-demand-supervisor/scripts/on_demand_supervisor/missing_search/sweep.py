@@ -6,7 +6,7 @@ from missing_search_api import (
     trigger_search,
 )
 from runtime_environment import log
-from sonarr_search_planning import build_sonarr_search_plan
+from missing_search.sonarr_search_planning import build_sonarr_search_plan
 
 MISSING_SEARCH_ITEM_CAP = 200
 

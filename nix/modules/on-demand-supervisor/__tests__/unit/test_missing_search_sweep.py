@@ -7,7 +7,7 @@ SUPERVISOR_PACKAGE_DIRECTORY_PATH = (
 )
 sys.path.insert(0, str(SUPERVISOR_PACKAGE_DIRECTORY_PATH))
 
-import missing_search_sweep
+from missing_search import sweep as missing_search_sweep
 import missing_search_api
 
 RADARR_ENDPOINT = ("http://radarr", "radarr-key")
