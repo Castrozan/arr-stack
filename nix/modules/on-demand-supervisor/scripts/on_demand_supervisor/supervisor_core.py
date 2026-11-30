@@ -10,7 +10,9 @@ from missing_search.schedule import (
     wake_chain_if_sweep_due,
 )
 from mount_health_guard import enforce_data_mount_guard
+from front_end_state import FrontEndAsleep, front_end_asleep
 from readmeabook_client import (
+    NO_AUDIOBOOK_DEMAND,
     UNREADABLE_AUDIOBOOK_DEMAND,
     read_audiobook_demand,
     trigger_missing_audiobook_search,
@@ -25,7 +27,7 @@ from download_chain_control import (
     stop_on_demand_services,
     write_last_active_epoch,
 )
-from jellyseerr_client import JellyseerrAsleep, actionable_requests, retry_request
+from jellyseerr_client import actionable_requests, retry_request
 
 
 def held_down_services_from_disk_guard(configuration, base_command, now_epoch, dry_run):
@@ -36,33 +38,30 @@ def held_down_services_from_disk_guard(configuration, base_command, now_epoch, d
 
 
 def read_jellyseerr_demand(configuration, now_epoch, chain_running):
-    try:
-        return actionable_requests(
-            configuration["jellyseerr_url"],
-            configuration["jellyseerr_api_key"],
-            now_epoch,
-            configuration["recent_pending_window_seconds"],
-        )
-    except JellyseerrAsleep:
+    if front_end_asleep(configuration.get("jellyseerr_unit", "")):
         if chain_running:
-            raise
+            raise FrontEndAsleep("jellyseerr sleeps while the download chain runs")
         log("jellyseerr is asleep; no request can be new")
         return [], []
-
-
-def read_audiobook_demand_for_chain(configuration, now_epoch, chain_running):
-    audiobook_demand = read_audiobook_demand(
-        configuration.get("readmeabook"),
+    return actionable_requests(
+        configuration["jellyseerr_url"],
+        configuration["jellyseerr_api_key"],
         now_epoch,
         configuration["recent_pending_window_seconds"],
     )
-    if not audiobook_demand.asleep:
-        return audiobook_demand
-    if chain_running:
-        log("readmeabook refused while the chain runs; its demand is unreadable")
-        return UNREADABLE_AUDIOBOOK_DEMAND
-    log("readmeabook is asleep; no audiobook demand")
-    return audiobook_demand
+
+
+def read_audiobook_demand_for_chain(configuration, now_epoch, chain_running):
+    readmeabook = configuration.get("readmeabook")
+    if readmeabook and front_end_asleep(readmeabook.get("unit", "")):
+        if chain_running:
+            log("readmeabook sleeps while the chain runs; its demand is unreadable")
+            return UNREADABLE_AUDIOBOOK_DEMAND
+        log("readmeabook is asleep; no audiobook demand")
+        return NO_AUDIOBOOK_DEMAND
+    return read_audiobook_demand(
+        readmeabook, now_epoch, configuration["recent_pending_window_seconds"]
+    )
 
 
 def keep_chain_up_for_actionable_requests(

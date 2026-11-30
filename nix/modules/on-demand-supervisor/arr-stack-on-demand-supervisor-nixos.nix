@@ -77,6 +77,7 @@ in
             ARR_MISSING_SEARCH_INTERVAL_SECONDS = toString arrStackOnDemandSupervisorConfig.missingItemSearchIntervalSeconds;
             ARR_BIND_ADDRESS_KEY = arrStackOnDemandSupervisorConfig.bindAddressKey;
             JELLYSEERR_URL = arrStackOnDemandSupervisorConfig.jellyseerrUrl;
+            JELLYSEERR_UNIT = arrStackOnDemandSupervisorConfig.jellyseerrUnit;
             JELLYSEERR_SETTINGS_FILE = "${stackHome}/config/jellyseerr/settings.json";
             RADARR_PORT = arrStackOnDemandSupervisorConfig.radarrPort;
             RADARR_CONFIG_FILE = "${stackHome}/config/unarr/radarr/config.xml";
@@ -101,6 +102,7 @@ in
               arrStackOnDemandSupervisorConfig.downloadChainHoldUnit != null
             ) arrStackOnDemandSupervisorConfig.downloadChainHoldUnit;
             READMEABOOK_URL = readMeABookConfig.url;
+            READMEABOOK_UNIT = readMeABookConfig.unit;
             READMEABOOK_USERNAME = readMeABookConfig.username;
             READMEABOOK_PASSWORD_FILE = readMeABookConfig.passwordSecretFile;
           };

@@ -61,8 +61,10 @@ in
           map (unit: "${unit}.service") chainReconcilerUnits
         );
         jellyseerrUrl = supervisorReadUrl "jellyseerr" "http://127.0.0.1:5055";
+        jellyseerrUnit = settings.onDemandFrontEndUnits.jellyseerr or "";
         readMeABook = lib.mkIf audiobooksEnabled {
           url = supervisorReadUrl "readmeabook" "http://${settings.bindAddress}:3030";
+          unit = settings.onDemandFrontEndUnits.readmeabook or "";
           username = settings.loginUsername;
           passwordSecretFile = secret "readmeabookPassword";
         };

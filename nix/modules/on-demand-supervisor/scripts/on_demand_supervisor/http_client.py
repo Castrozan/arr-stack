@@ -13,8 +13,3 @@ def http_request(method, url, headers, timeout_seconds=15, body=None):
     except urllib.error.HTTPError as error:
         return error.code, error.read().decode()
 
-
-def connection_refused(error):
-    return isinstance(error, ConnectionRefusedError) or isinstance(
-        getattr(error, "reason", None), ConnectionRefusedError
-    )

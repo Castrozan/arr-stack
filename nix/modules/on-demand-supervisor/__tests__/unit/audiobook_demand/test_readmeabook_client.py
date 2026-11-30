@@ -97,31 +97,20 @@ def test_stalled_and_stale_requests_do_not_want_the_chain(tmp_path, monkeypatch)
     assert demand == readmeabook_client.NO_AUDIOBOOK_DEMAND
 
 
-def test_sleeping_readmeabook_has_no_demand_and_is_not_searched(tmp_path, monkeypatch):
-    calls = []
-
-    def refuse(*args, **kwargs):
-        calls.append(args)
-        raise URLError(ConnectionRefusedError())
-
-    endpoint = readmeabook_endpoint(tmp_path)
-    monkeypatch.setattr(readmeabook_client, "http_request", refuse)
-    demand = readmeabook_client.read_audiobook_demand(endpoint, NOW_EPOCH, 1)
-    assert demand == readmeabook_client.ASLEEP_AUDIOBOOK_DEMAND
-    assert demand.readable and not demand.wants_chain
-    readmeabook_client.trigger_missing_audiobook_search(endpoint, False)
-    assert len(calls) == 2
-
-
 def test_unreachable_rejecting_or_malformed_readmeabook_reads_as_unreadable(
     tmp_path, monkeypatch
 ):
-    def time_out(*args, **kwargs):
-        raise URLError(TimeoutError())
-
     endpoint = readmeabook_endpoint(tmp_path)
-    monkeypatch.setattr(readmeabook_client, "http_request", time_out)
-    outcomes = [readmeabook_client.read_audiobook_demand(endpoint, NOW_EPOCH, 1)]
+    outcomes = []
+    for network_failure in (TimeoutError(), ConnectionRefusedError()):
+
+        def fail(*args, failure=network_failure, **kwargs):
+            raise URLError(failure)
+
+        monkeypatch.setattr(readmeabook_client, "http_request", fail)
+        outcomes.append(
+            readmeabook_client.read_audiobook_demand(endpoint, NOW_EPOCH, 1)
+        )
     route_requests(
         monkeypatch, {("POST", "/api/auth/local/login"): (401, {"error": "no"})}, []
     )
@@ -135,7 +124,7 @@ def test_unreachable_rejecting_or_malformed_readmeabook_reads_as_unreadable(
         [],
     )
     outcomes.append(readmeabook_client.read_audiobook_demand(endpoint, NOW_EPOCH, 1))
-    assert outcomes == [readmeabook_client.UNREADABLE_AUDIOBOOK_DEMAND] * 3
+    assert outcomes == [readmeabook_client.UNREADABLE_AUDIOBOOK_DEMAND] * 4
     assert not any(outcome.wants_chain for outcome in outcomes)
 
 

@@ -3,15 +3,11 @@ from http.client import HTTPException
 from dataclasses import dataclass
 from pathlib import Path
 
-from http_client import connection_refused, http_request
+from http_client import http_request
 from runtime_environment import log, parse_iso8601_to_epoch
 
 
 class ReadMeABookUnavailable(Exception):
-    pass
-
-
-class ReadMeABookAsleep(ReadMeABookUnavailable):
     pass
 
 
@@ -20,7 +16,6 @@ class AudiobookDemand:
     active_request_count: int
     recent_awaiting_search_count: int
     readable: bool = True
-    asleep: bool = False
 
     @property
     def wants_chain(self):
@@ -29,7 +24,6 @@ class AudiobookDemand:
 
 NO_AUDIOBOOK_DEMAND = AudiobookDemand(0, 0)
 UNREADABLE_AUDIOBOOK_DEMAND = AudiobookDemand(0, 0, readable=False)
-ASLEEP_AUDIOBOOK_DEMAND = AudiobookDemand(0, 0, asleep=True)
 RETRY_MISSING_AUDIOBOOKS_JOB_TYPE = "retry_missing_torrents"
 READMEABOOK_FAILURES = (
     ReadMeABookUnavailable,
@@ -48,8 +42,6 @@ def _call(readmeabook, method, path, headers, body=None):
             method, f"{readmeabook['url']}{path}", headers, body=body
         )
     except OSError as error:
-        if connection_refused(error):
-            raise ReadMeABookAsleep(f"{path} refused the connection") from error
         raise ReadMeABookUnavailable(f"{path} unreachable: {error}") from error
     if status_code != 200:
         raise ReadMeABookUnavailable(f"{path} returned {status_code}")
@@ -94,8 +86,6 @@ def read_audiobook_demand(readmeabook, now_epoch, recent_window_seconds):
             _count_recent(active, "updatedAt", now_epoch, recent_window_seconds),
             _count_recent(awaiting, "createdAt", now_epoch, recent_window_seconds),
         )
-    except ReadMeABookAsleep:
-        return ASLEEP_AUDIOBOOK_DEMAND
     except READMEABOOK_FAILURES as error:
         log(f"readmeabook demand unreadable ({error!r})")
         return UNREADABLE_AUDIOBOOK_DEMAND

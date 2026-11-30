@@ -197,6 +197,20 @@ in
     assert services.arr-stack-on-demand-supervisor.environment.ARR_DOWNLOAD_CHAIN_HOLD_UNIT == "";
     assert sleepingSupervisorEnvironment.JELLYSEERR_URL == "http://127.0.0.1:25055";
     assert sleepingSupervisorEnvironment.READMEABOOK_URL == "http://127.0.0.1:23030";
+    assert sleepingSupervisorEnvironment.JELLYSEERR_UNIT == "arr-stack-on-demand-jellyseerr.service";
+    assert sleepingSupervisorEnvironment.READMEABOOK_UNIT == "arr-stack-on-demand-readmeabook.service";
+    assert services.arr-stack-on-demand-supervisor.environment.JELLYSEERR_UNIT == "";
+    assert pkgs.lib.hasInfix "front_end_hibernation wake --compose"
+      sleepingServices.arr-stack-on-demand-jellyfin.serviceConfig.ExecStart;
+    assert pkgs.lib.hasInfix "front_end_hibernation hibernate --compose"
+      sleepingServices.arr-stack-on-demand-jellyfin.serviceConfig.ExecStop;
+    assert
+      !(builtins.elem "arr-stack-on-demand-jellyfin.service" sleepingServices.arr-stack-on-demand-jellyseerr.after);
+    assert builtins.elem "docker.service"
+      sleepingServices.arr-stack-on-demand-front-ends-settle.wantedBy;
+    assert builtins.any (pkgs.lib.hasInfix "settle --compose") (
+      sleepingServices.arr-stack-on-demand-front-ends-settle.serviceConfig.ExecStart
+    );
     assert pkgs.lib.hasSuffix "is-active --quiet arr-stack-on-demand-jellyfin.service"
       sleepingServices.jellyfin-subtitle-extraction-warmer.serviceConfig.ExecCondition;
     assert !(services.jellyfin-subtitle-extraction-warmer.serviceConfig ? ExecCondition);

@@ -49,6 +49,7 @@ def resolve_readmeabook_configuration():
         "url": required_environment_value("READMEABOOK_URL"),
         "username": required_environment_value("READMEABOOK_USERNAME"),
         "password_file": password_file,
+        "unit": os.environ.get("READMEABOOK_UNIT", ""),
     }
 
 
@@ -87,6 +88,7 @@ def resolve_configuration():
             required_environment_value("ARR_MISSING_SEARCH_INTERVAL_SECONDS")
         ),
         "jellyseerr_url": required_environment_value("JELLYSEERR_URL"),
+        "jellyseerr_unit": os.environ.get("JELLYSEERR_UNIT", ""),
         "jellyseerr_api_key": read_jellyseerr_api_key(
             required_environment_value("JELLYSEERR_SETTINGS_FILE")
         ),

@@ -173,15 +173,18 @@ def test_apply_succeeds_even_when_container_restart_fails(tmp_path, monkeypatch)
     assert written_agents(settings_file)["email"]["enabled"] is True
 
 
-def test_restart_never_starts_a_sleeping_jellyseerr(monkeypatch):
+def test_restart_reloads_an_awake_jellyseerr_and_never_wakes_a_sleeping_one(
+    monkeypatch,
+):
     commands = []
+    states = iter(["true false", "false false", "true true"])
 
     def run(command, capture_output, text):
         commands.append(command[1])
-        running = "true" if commands.count("inspect") == 1 else "false"
-        return SimpleNamespace(returncode=0, stdout=f"{running}\n", stderr="")
+        state = next(states) if command[1] == "inspect" else ""
+        return SimpleNamespace(returncode=0, stdout=f"{state}\n", stderr="")
 
     monkeypatch.setattr(patcher.subprocess, "run", run)
-    patcher.restart_jellyseerr_best_effort("docker", "arr-jellyseerr")
-    patcher.restart_jellyseerr_best_effort("docker", "arr-jellyseerr")
-    assert commands == ["inspect", "restart", "inspect"]
+    for _ in range(3):
+        patcher.restart_jellyseerr_best_effort("docker", "arr-jellyseerr")
+    assert commands == ["inspect", "restart", "inspect", "inspect", "stop"]

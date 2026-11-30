@@ -71,7 +71,13 @@
       url = lib.mkOption {
         type = lib.types.str;
         default = "";
-        description = "ReadMeABook base URL the supervisor reads audiobook demand from; ReadMeABook searches Prowlarr and downloads through qBittorrent itself, outside Jellyseerr and the Radarr/Sonarr queues. When ReadMeABook runs on demand this is its loopback backend port, so polling never wakes it and a refused connection reads as no demand.";
+        description = "ReadMeABook base URL the supervisor reads audiobook demand from; ReadMeABook searches Prowlarr and downloads through qBittorrent itself, outside Jellyseerr and the Radarr/Sonarr queues. When ReadMeABook runs on demand this is its loopback backend port, so polling never wakes it.";
+      };
+
+      unit = lib.mkOption {
+        type = lib.types.str;
+        default = "";
+        description = "Systemd unit that runs ReadMeABook on demand. While it is inactive ReadMeABook sleeps frozen, so the supervisor reads no audiobook demand instead of querying it. Empty when ReadMeABook is always on.";
       };
 
       username = lib.mkOption {
@@ -96,7 +102,12 @@
     jellyseerrUrl = lib.mkOption {
       type = lib.types.str;
       default = "http://127.0.0.1:5055";
-      description = "Loopback base URL of Jellyseerr the supervisor queries for actionable requests and drives retries against, using the API key read from its settings.json. When Jellyseerr runs on demand this is its backend port, so polling never wakes it; a refused connection means Jellyseerr sleeps and no request can be new.";
+      description = "Loopback base URL of Jellyseerr the supervisor queries for actionable requests and drives retries against, using the API key read from its settings.json. When Jellyseerr runs on demand this is its backend port, so polling never wakes it.";
+    };
+    jellyseerrUnit = lib.mkOption {
+      type = lib.types.str;
+      default = "";
+      description = "Systemd unit that runs Jellyseerr on demand. While it is inactive Jellyseerr sleeps frozen and no request can be new, so the supervisor skips querying it. Empty when Jellyseerr is always on.";
     };
 
     radarrPort = lib.mkOption {

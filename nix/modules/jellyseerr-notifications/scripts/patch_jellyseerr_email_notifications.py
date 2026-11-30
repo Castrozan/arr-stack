@@ -67,18 +67,26 @@ def write_settings_atomically(settings_file, settings):
 
 
 def restart_jellyseerr_best_effort(docker_binary, container_name):
-    running = subprocess.run(
-        [docker_binary, "inspect", "--format", "{{.State.Running}}", container_name],
+    state = subprocess.run(
+        [
+            docker_binary,
+            "inspect",
+            "--format",
+            "{{.State.Running}} {{.State.Paused}}",
+            container_name,
+        ],
         capture_output=True,
         text=True,
     )
-    if running.stdout.strip() != "true":
+    running, _, paused = state.stdout.strip().partition(" ")
+    if running != "true":
         print(
             "jellyseerr is not running, it will read the patched settings on its next start"
         )
         return
+    action = "stop" if paused == "true" else "restart"
     completed = subprocess.run(
-        [docker_binary, "restart", container_name],
+        [docker_binary, action, container_name],
         capture_output=True,
         text=True,
     )

@@ -38,20 +38,34 @@ let
     );
   downloadChainHoldUnits = map frontEndUnit (frontEndNamesRunning downloadChainFrontEndServices);
   downloadChainHoldTarget = "arr-stack-download-chain-front-ends.target";
-  composeCommand =
-    subcommand:
-    pkgs.writeShellScript "arr-stack-on-demand-compose" ''
-      ${pkgs.docker-compose}/bin/docker-compose \
-        --file ${stackHome}/docker-compose.yml \
-        --env-file ${stackHome}/.env \
-        --project-directory ${stackHome} \
-        --project-name ${supervisorSettings.composeProjectName} \
-        ${subcommand}
-    '';
+  settleUnit = "arr-stack-on-demand-front-ends-settle.service";
+  composeWrapper = pkgs.writeShellScript "arr-stack-on-demand-compose" ''
+    exec ${pkgs.docker-compose}/bin/docker-compose \
+      --file ${stackHome}/docker-compose.yml \
+      --env-file ${stackHome}/.env \
+      --project-directory ${stackHome} \
+      --project-name ${supervisorSettings.composeProjectName} \
+      "$@"
+  '';
+  hibernationCommand =
+    action: arguments:
+    lib.escapeShellArgs (
+      [
+        "${pkgs.python3}/bin/python3"
+        "${./scripts/front_end_hibernation}"
+        action
+        "--compose"
+        "${composeWrapper}"
+        "--docker"
+        "${pkgs.docker}/bin/docker"
+        "--project"
+        supervisorSettings.composeProjectName
+      ]
+      ++ arguments
+    );
   onDemandUnit =
     name: frontEnd:
     let
-      composeServiceNames = lib.concatStringsSep " " frontEnd.composeServices;
       dataDeviceUnits = lib.optional (mountGuard.dataDeviceUnit != "") mountGuard.dataDeviceUnit;
       dataMountUnits = lib.optional (mountGuard.dataMountUnit != "") mountGuard.dataMountUnit;
     in
@@ -59,11 +73,11 @@ let
       description = "Run the on-demand arr-stack front end ${name} only while it is in use";
       after = [
         "docker.service"
+        settleUnit
       ]
       ++ dataDeviceUnits
       ++ dataMountUnits
-      ++ mountGuard.composeDeclarationProviderUnits
-      ++ requiredFrontEndUnits name frontEnd;
+      ++ mountGuard.composeDeclarationProviderUnits;
       requires = [
         "docker.service"
       ]
@@ -76,8 +90,8 @@ let
         Type = "oneshot";
         RemainAfterExit = true;
         TimeoutStartSec = "330s";
-        ExecStart = composeCommand "up --detach --wait --wait-timeout 300 ${composeServiceNames}";
-        ExecStop = composeCommand "stop --timeout 30 ${composeServiceNames}";
+        ExecStart = hibernationCommand "wake" frontEnd.composeServices;
+        ExecStop = hibernationCommand "hibernate" frontEnd.composeServices;
       };
     };
 in
@@ -97,9 +111,33 @@ in
   };
 
   config = lib.mkIf settings.enable {
-    systemd.services = lib.mapAttrs' (
-      name: frontEnd: lib.nameValuePair "arr-stack-on-demand-${name}" (onDemandUnit name frontEnd)
-    ) settings.onDemandFrontEnds;
+    systemd.services =
+      lib.mapAttrs' (
+        name: frontEnd: lib.nameValuePair "arr-stack-on-demand-${name}" (onDemandUnit name frontEnd)
+      ) settings.onDemandFrontEnds
+      // lib.optionalAttrs (settings.onDemandFrontEnds != { }) {
+        ${lib.removeSuffix ".service" settleUnit} = {
+          description = "Stop the on-demand front ends docker revives while nobody uses them";
+          after = [ "docker.service" ] ++ mountGuard.composeDeclarationProviderUnits;
+          partOf = [ "docker.service" ];
+          wantedBy = [ "docker.service" ];
+          restartIfChanged = false;
+          serviceConfig = {
+            Type = "oneshot";
+            RemainAfterExit = true;
+            ExecStart = lib.mapAttrsToList (
+              name: frontEnd:
+              hibernationCommand "settle" (
+                [
+                  "--unit"
+                  (frontEndUnit name)
+                ]
+                ++ frontEnd.composeServices
+              )
+            ) settings.onDemandFrontEnds;
+          };
+        };
+      };
     systemd.targets = lib.mkIf (downloadChainHoldUnits != [ ]) {
       ${lib.removeSuffix ".target" downloadChainHoldTarget} = {
         description = "Hold the on-demand front ends that import and announce downloads while the download chain runs";
