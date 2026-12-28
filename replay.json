@@ -1,0 +1,9 @@
+{
+  "surfaces": [
+    {
+      "name": "arr-stack",
+      "kind": "unrequested-changes",
+      "paths": [".", ":!*.lock", ":!package-lock.json"]
+    }
+  ]
+}
