@@ -85,11 +85,19 @@ let
       ++ requiredFrontEndUnits name frontEnd;
       bindsTo = dataDeviceUnits;
       restartIfChanged = false;
-      unitConfig.StopWhenUnneeded = true;
+      unitConfig = {
+        StopWhenUnneeded = true;
+        StartLimitIntervalSec = 0;
+      };
       serviceConfig = {
         Type = "oneshot";
         RemainAfterExit = true;
         TimeoutStartSec = "330s";
+        Restart = "on-failure";
+        RestartMode = "direct";
+        RestartSec = "1s";
+        RestartSteps = 6;
+        RestartMaxDelaySec = "60s";
         ExecStart = hibernationCommand "wake" frontEnd.composeServices;
         ExecStop = hibernationCommand "hibernate" frontEnd.composeServices;
       };
