@@ -58,6 +58,12 @@ def test_wake_thaws_current_hibernated_containers_without_a_cold_start(
 
 
 def test_wake_cold_starts_stale_missing_or_stopped_services(monkeypatch, commands):
+    awaited = []
+    monkeypatch.setattr(
+        hibernation_actions,
+        "wait_until_answering",
+        lambda docker, project, services: awaited.append(services),
+    )
     present(
         monkeypatch,
         container("jellyfin", paused=True, config_hash="previous"),
@@ -70,10 +76,32 @@ def test_wake_cold_starts_stale_missing_or_stopped_services(monkeypatch, command
         ["docker", "unpause", "jellyfin-id"],
         [
             "compose",
-            *("up", "--detach", "--wait", "--wait-timeout", "300"),
+            *("up", "--detach"),
             *("jellyfin", "jellyseerr", "audiobookshelf"),
         ],
     ]
+    assert awaited == [["jellyfin", "jellyseerr", "audiobookshelf"]]
+
+
+def test_wait_probes_each_service_until_it_answers(monkeypatch):
+    present(monkeypatch, container("jellyfin"), container("jellyseerr"))
+    answers = {"jellyfin-id": [True], "jellyseerr-id": [False, True]}
+    monkeypatch.setattr(
+        hibernation_actions,
+        "answers_health_test",
+        lambda docker, each: answers[each.identifier].pop(0),
+    )
+    monkeypatch.setattr(hibernation_actions.time, "sleep", lambda seconds: None)
+    hibernation_actions.wait_until_answering(
+        "docker", "arr-stack", ["jellyfin", "jellyseerr"]
+    )
+    assert answers == {"jellyfin-id": [], "jellyseerr-id": []}
+
+
+def test_wait_fails_at_once_when_a_container_exited(monkeypatch):
+    present(monkeypatch, container("jellyfin", running=False))
+    with pytest.raises(RuntimeError, match="jellyfin exited"):
+        hibernation_actions.wait_until_answering("docker", "arr-stack", ["jellyfin"])
 
 
 def test_hibernate_pauses_awake_containers_and_reclaims_their_memory(

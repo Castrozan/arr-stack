@@ -1,0 +1,1 @@
+{"does":"Opening a sleeping front end waits for a fresh health answer from its containers, so a health mark left over from being paused never refuses the start.","paths":["nix/modules/on-demand-front-ends"]}

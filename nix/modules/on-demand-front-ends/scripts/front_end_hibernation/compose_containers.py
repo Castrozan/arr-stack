@@ -11,6 +11,7 @@ class ServiceContainer:
     paused: bool
     process_id: int
     config_hash: str
+    health_test: tuple[str, ...] = ()
 
 
 def run(command):
@@ -43,6 +44,9 @@ def service_containers(docker, project, services):
             process_id=entry["State"]["Pid"],
             config_hash=entry["Config"]["Labels"].get(
                 "com.docker.compose.config-hash", ""
+            ),
+            health_test=tuple(
+                (entry["Config"].get("Healthcheck") or {}).get("Test") or ()
             ),
         )
         for entry in json.loads(run([docker, "inspect", *identifiers]))

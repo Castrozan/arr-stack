@@ -1,11 +1,14 @@
 import argparse
 import subprocess
+import time
 
 from cgroup_memory import reclaim_memory
 from compose_containers import declared_config_hashes, execute, service_containers
 
 COLD_START_WAIT_SECONDS = 300
 STOP_GRACE_SECONDS = 30
+HEALTH_PROBE_TIMEOUT_SECONDS = 10
+HEALTH_PROBE_INTERVAL_SECONDS = 1
 
 
 def log(message):
@@ -22,6 +25,44 @@ def hibernated_current_services(containers, declared_hashes, services):
             for container in owned
         )
     ]
+
+
+def answers_health_test(docker, container):
+    match container.health_test:
+        case ("CMD", *arguments):
+            command = arguments
+        case ("CMD-SHELL", script):
+            command = ["/bin/sh", "-c", script]
+        case _:
+            return True
+    try:
+        return (
+            subprocess.run(
+                [docker, "exec", container.identifier, *command],
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+                timeout=HEALTH_PROBE_TIMEOUT_SECONDS,
+            ).returncode
+            == 0
+        )
+    except subprocess.TimeoutExpired:
+        return False
+
+
+def wait_until_answering(docker, project, services):
+    deadline = time.monotonic() + COLD_START_WAIT_SECONDS
+    pending = set(services)
+    while True:
+        for container in service_containers(docker, project, sorted(pending)):
+            if not container.running:
+                raise RuntimeError(f"{container.service} exited while starting")
+            if answers_health_test(docker, container):
+                pending.discard(container.service)
+        if not pending:
+            return
+        if time.monotonic() >= deadline:
+            raise TimeoutError(f"no healthy answer from {' '.join(sorted(pending))}")
+        time.sleep(HEALTH_PROBE_INTERVAL_SECONDS)
 
 
 def wake(compose, docker, project, services):
@@ -42,12 +83,10 @@ def wake(compose, docker, project, services):
                 compose,
                 "up",
                 "--detach",
-                "--wait",
-                "--wait-timeout",
-                str(COLD_START_WAIT_SECONDS),
                 *cold_services,
             ]
         )
+        wait_until_answering(docker, project, services)
 
 
 def stop(compose, services):
